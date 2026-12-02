@@ -7,7 +7,8 @@ Pipeline strict du TP :
          - "Naive Bayes"            : TF-IDF + MultinomialNB(alpha=0.1)
          - "Régression logistique"  : TF-IDF + LogisticRegression(max_iter=1000,
                                             class_weight="balanced")
-    4. Sélection du meilleur modèle (exactitude, puis F1 spam).
+    4. Sélection du meilleur modèle : priorité au F1 spam, puis précision spam,
+       rappel spam, exactitude, et enfin nom lexicographique (déterministe).
     5. Persistance :
          - ml/modele/spam_model.joblib  : SEULEMENT le Pipeline gagnant.
                                          L'API (Étape 2) l'utilise directement
@@ -118,6 +119,12 @@ def entrainer_choisir(
 
     meilleurs = None
     meilleurs_mets = None
+    meilleur_nom = None
+    # Clé de sélection (priorités décroissantes du TP) :
+    #   1. F1 spam → 2. précision spam → 3. rappel spam → 4. exactitude
+    #   → 5. nom lexicographique croissant (le plus petit gagne, déterministe).
+    # Les 4 métriques sont MAXIMISÉES ; le nom est MINIMISÉ, on l'encode donc
+    # comme le 5ᵉ élément avec une comparaison dédiée pour rester déterministe.
     for nom, pipeline in candidats.items():
         pipeline.fit(X_train, y_train)
         y_pred = pipeline.predict(X_test)
@@ -133,20 +140,27 @@ def entrainer_choisir(
                 f1_score(y_test, y_pred, pos_label="spam", zero_division=0), 4
             ),
         }
-        # Critère de sélection : exactitude d'abord, puis F1 spam.
-        cles = (mets["exactitude"], mets["f1_spam"])
-        if meilleurs_mets is None or cles > (
-            meilleurs_mets["exactitude"],
+        if meilleurs_mets is None:
+            meilleurs, meilleurs_mets, meilleur_nom = pipeline, mets, nom
+            continue
+        # On veut max sur les 4 métriques, min sur le nom.
+        # On compare les 4 métriques (max) puis le nom (min).
+        mets_sup = (mets["f1_spam"], mets["precision_spam"], mets["rappel_spam"], mets["exactitude"])
+        mets_inf = (
             meilleurs_mets["f1_spam"],
-        ):
-            meilleurs, meilleurs_mets = pipeline, mets
+            meilleurs_mets["precision_spam"],
+            meilleurs_mets["rappel_spam"],
+            meilleurs_mets["exactitude"],
+        )
+        if mets_sup > mets_inf:
+            meilleurs, meilleurs_mets, meilleur_nom = pipeline, mets, nom
+        elif mets_sup == mets_inf and nom < meilleur_nom:
+            # Départage par le nom (ordre lexicographique croissant).
+            meilleurs, meilleurs_mets, meilleur_nom = pipeline, mets, nom
 
     assert meilleurs is not None and meilleurs_mets is not None
-    meilleure_nom = (
-        next(k for k, v in candidats.items() if v is meilleurs)
-        if len(candidats) > 1
-        else next(iter(candidats))
-    )
+    # meilleur_nom a été maintenu pendant la boucle ; on l'utilise directement.
+    meilleure_nom = meilleur_nom
     if force:
         meilleure_nom = force
 
