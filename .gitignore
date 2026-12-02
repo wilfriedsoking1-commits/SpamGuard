@@ -12,7 +12,7 @@ env/
 *.onnx
 .ipynb_checkpoints/
 
-# NOTE : les artefacts de l'Étape 1 SONT versionnés (revenus de negation).
+# NOTE : les artefacts de l'Étape 1 SONT versionnés (règles de négation).
 # Le modèle et ses métriques font partie du contrat du TP (à charger par
 # l'API de l'Étape 2). On les ré-inclut explicitement :
 !ml/modele/spam_model.joblib
