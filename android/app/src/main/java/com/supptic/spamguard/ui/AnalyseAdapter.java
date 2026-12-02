@@ -94,8 +94,13 @@ public class AnalyseAdapter extends RecyclerView.Adapter<AnalyseAdapter.AnalyseV
                 fond.mutate().setTint(couleur);
             }
 
+            // Même convention que l'écran Analyse : la pastille indique la
+            // confiance de la classe prédite. Afficher la probabilité de spam
+            // brute donnerait « 1 % » sur un ham, alors que la décision est sûre.
+            int probabiliteSpam = analyse.getConfiance();
+            int confiance = spam ? probabiliteSpam : 100 - probabiliteSpam;
             txtScore.setText(itemView.getContext()
-                    .getString(R.string.res_pourcentage_format, analyse.getConfiance()));
+                    .getString(R.string.res_pourcentage_format, confiance));
 
             Date date = analyse.getDate();
             txtDate.setText(date == null ? "" : formatDate.format(date));
