@@ -1,25 +1,10 @@
 {
-  "model": "MultinomialNB",
-  "test_accuracy": 0.9874,
-  "training_accuracy": 0.9951,
-  "nb_train_samples": 4459,
-  "nb_test_samples": 1115,
-  "timestamp": "2026-12-02T14:10:01",
-  "comparison": [
-    {
-      "model": "RandomForest",
-      "test_accuracy": 0.9767,
-      "f1": 0.9044
-    },
-    {
-      "model": "LogisticRegression",
-      "test_accuracy": 0.983,
-      "f1": 0.936
-    },
-    {
-      "model": "MultinomialNB",
-      "test_accuracy": 0.9874,
-      "f1": 0.951
-    }
-  ]
+  "algorithme": "Naive Bayes",
+  "exactitude": 0.9874,
+  "precision_spam": 0.9927,
+  "rappel_spam": 0.9128,
+  "f1_spam": 0.951,
+  "nb_entrainement": 4459,
+  "nb_test": 1115,
+  "date_entrainement": "2026-12-02 14:43"
 }
