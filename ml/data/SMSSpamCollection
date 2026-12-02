@@ -1,0 +1,12 @@
+# SpamGuard — Dataset UCI (versionné)
+#
+# Ce fichier est un placeholder pour le dataset UCI "SMS Spam Collection".
+# Le dataset complet (5572 lignes CSV) doit être ajouté ici avant l'Étape 1.
+#
+# Source : https://archive.ics.uci.edu/ml/datasets/sms+spam+collection
+#
+# Format attendu :
+#   Class,Message
+#   ham,Go i ju wrd
+#   spam,Win a £1000 cash prize now!
+#   ...
