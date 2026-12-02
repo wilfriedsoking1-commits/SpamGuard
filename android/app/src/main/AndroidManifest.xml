@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.wilfried.spamguard">
+    package="com.supptic.spamguard">
 
     <!-- Accès réseau pour l'API FastAPI (Étape 2) -->
     <uses-permission android:name="android.permission.INTERNET" />
-
-    <!-- Notification d'analyse SMS (Étape 5 — à activer selon le design) -->
-    <uses-permission android:name="android.permission.READ_SMS" />
 
     <application
         android:allowBackup="true"
@@ -17,7 +14,7 @@
         android:usesCleartextTraffic="true">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".ui.MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
