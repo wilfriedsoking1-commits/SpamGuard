@@ -1,17 +1,15 @@
-"""SpamGuard — Étape 2 : API FastAPI.
+"""SpamGuard — Étape 2 : API FastAPI (contrat exact du TP, SUP'PTIC ITT3-IR).
 
-Contrat exact du TP (SUP'PTIC ITT3-IR) :
-
+Routes :
     GET  /api/sante    → { "statut": "ok", "version": "…" }
-    GET  /api/modele   → { "algorithme": "…", "exactitude": …, "precision_spam": …,
-                            "rappel_spam": …, "f1_spam": …,
-                            "nb_entrainement": …, "nb_test": …, "date_entrainement": "…" }
-    POST /api/analyser → { "sms": "…", "label": "ham"|"spam",
-                            "probabilite": 0.0–1.0, "confiance": 0.0–100.0 }
+    GET  /api/modele   → le JSON plat de metrics.json (8 clés).
+    POST /api/analyser → { "spam": bool, "label": "ham"|"spam",
+                            "probabilite_spam": 0.0–1.0 }
+                         (RequeteAnalyse : champ "texte", 1–1000 caractères)
 
 Le modèle (Pipeline TF-IDF + classifieur) et les métriques sont chargés
 au démarrage dans le module (singleton).  Aucune dépendance sur ml/ ou
-android/ — l'API consomme UNIQUEMENT les artefacts déjà versionnés dans
+android/ — l'API consomme UNIQUEMENT les artefacts versionnés dans
 ml/modele/.
 
 Lancement :
@@ -23,10 +21,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Annotated
 
 import joblib
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, StringConstraints
 
 # ---------------------------------------------------------------------------
 # Chemins
@@ -63,10 +64,14 @@ _modele, _metriques = _charger_modele()
 
 
 # ---------------------------------------------------------------------------
-# Schémas Pydantic
+# Schémas Pydantic (contrat exact du TP)
 # ---------------------------------------------------------------------------
-class DemandeAnalyse(BaseModel):
-    sms: str = Field(..., min_length=1, description="Texte du SMS à analyser.")
+class RequeteAnalyse(BaseModel):
+    # Champ "texte" (et non "sms") : 1 à 1000 caractères, whitespace stripé.
+    texte: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=1000),
+    ]
 
 
 class ReponseSante(BaseModel):
@@ -86,10 +91,9 @@ class ReponseModele(BaseModel):
 
 
 class ReponseAnalyse(BaseModel):
-    sms: str
+    spam: bool
     label: str
-    probabilite: float
-    confiance: float
+    probabilite_spam: float
 
 
 # ---------------------------------------------------------------------------
@@ -104,6 +108,21 @@ app = FastAPI(
 VERSION_API = "1.0.0"
 
 
+# Gestionnaire d'erreur 422 exact (contrat TP) — réponse plate :
+# { "status": 422, "message": "Le texte doit contenir entre 1 et 1000 caractères." }
+@app.exception_handler(RequestValidationError)
+async def erreur_validation(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={
+            "status": 422,
+            "message": "Le texte doit contenir entre 1 et 1000 caractères.",
+        },
+    )
+
+
 @app.get("/api/sante", response_model=ReponseSante)
 def sante() -> ReponseSante:
     """Endpoint de santé : vérifie que l'API est opérationnelle."""
@@ -112,8 +131,9 @@ def sante() -> ReponseSante:
 
 @app.get("/api/modele", response_model=ReponseModele)
 def infos_modele() -> ReponseModele:
-    """Retourne les métadonnées du modèle (format plat de metrics.json)."""
+    """Retourne les métadonnées du modèle (JSON plat de metrics.json)."""
     if not _metriques:
+        # metrics.json introuvable / vide → erreur 500 (cas de configuration).
         raise HTTPException(
             status_code=500,
             detail="metrics.json introuvable ou vide — lancez `python ml/train.py`.",
@@ -123,23 +143,25 @@ def infos_modele() -> ReponseModele:
 
 
 @app.post("/api/analyser", response_model=ReponseAnalyse)
-def analyser(req: DemandeAnalyse) -> ReponseAnalyse:
-    """Analyse un SMS et retourne la prédiction (label + probabilité)."""
-    sms = req.sms.strip()
-    if not sms:
-        raise HTTPException(status_code=400, detail="SMS vide.")
+def analyser(req: RequeteAnalyse) -> ReponseAnalyse:
+    """Analyse un SMS (champ "texte") et retourne spam / label / probabilité.
 
-    probas = _modele.predict_proba([sms])[0]
+    Le Pipeline a été entraîné avec classes_ = ["ham", "spam"], donc :
+      - probabilite_spam = probabilité prédite de la classe "spam"
+      - spam             = (probabilite_spam >= 0.5)
+      - label            = "spam" si spam, sinon "ham"
+    """
+    texte = req.texte
+    probas = _modele.predict_proba([texte])[0]
     classes = list(_modele.classes_)
-    idx = int(max(range(len(probas)), key=lambda i: probas[i]))
-    label = classes[idx]
-    probabilite = float(probas[idx])
+    idx_spam = classes.index("spam")
+    probabilite_spam = float(probas[idx_spam])
+    spam = probabilite_spam >= 0.5
 
     return ReponseAnalyse(
-        sms=sms,
-        label=label,
-        probabilite=round(probabilite, 4),
-        confiance=round(probabilite * 100, 2),
+        spam=spam,
+        label="spam" if spam else "ham",
+        probabilite_spam=round(probabilite_spam, 4),
     )
 
 
