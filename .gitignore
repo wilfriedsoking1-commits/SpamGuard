@@ -8,11 +8,15 @@ __pycache__/
 venv/
 env/
 *.joblib
-ml/modele/spam_model.joblib
-ml/modele/metrics.json
 *.pt
 *.onnx
 .ipynb_checkpoints/
+
+# NOTE : les artefacts de l'Étape 1 SONT versionnés (règles de négation).
+# Le modèle et ses métriques font partie du contrat du TP (à charger par
+# l'API de l'Étape 2). On les ré-inclut explicitement :
+!ml/modele/spam_model.joblib
+!ml/modele/metrics.json
 
 # ---- Données brutes locales (le dataset UCI est versionné dans ml/data) ----
 ml/data/*.backup
