@@ -19,7 +19,7 @@
 
         <Button
             android:id="@+id/btnRetour"
-            style="?attr/materialButtonTextStyle"
+            style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/btn_retour"
