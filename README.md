@@ -190,3 +190,64 @@ sur 149).
 
 Chaque étape est développée sur sa branche `feature/*` et intégrée vers `develop` par
 Pull Request croisée.
+
+---
+
+## 8. Application Android — périmètre Développeur B (Habiba)
+
+### 8.1 Écrans
+
+- **Analyse** (`ui/MainActivity`, `activity_analyse.xml`) : saisie d'un SMS (max 1000
+caractères côté client, validé aussi par l'API), bouton « SMS de démonstration »,
+appel `POST /api/analyser`, affichage chargement / succès / erreur, pastille de
+confiance de la **classe prédite** (spam → probabilité de spam ; ham → 1 − probabilité).
+- **Historique** (`ui/HistoriqueActivity`, `activity_historique.xml`, `AnalyseAdapter`) :
+interface d'affichage uniquement ; la persistance durable est prise en charge par
+l'autre développeur. Ici l'historique est conservé en mémoire par le dépôt singleton
+`AnalyseRepository` (perdu à la fermeture de l'application).
+- **Modèle** (`ui/ModeleActivity`, `activity_modele.xml`, `ModeleViewModel`) :
+affiche `GET /api/modele` ; en cas d'échec réseau, bascule sur `assets/metrics.json`
+et affiche une bannière explicite (« API injoignable — métriques lues depuis le cache
+local ») avec la cause réseau. Le bouton « Réessayer » relance l'appel.
+
+### 8.2 Architecture
+
+MVVM : `AnalyseViewModel` / `ModeleViewModel` exposent des `LiveData<Resultat<T>>`
+(trois états : `CHARGEMENT`, `SUCCES`, `ERREUR`) ; `AnalyseRepository` est la seule
+classe à connaître Retrofit. Navigation par activités (`MainActivity` →
+`HistoriqueActivity` / `ModeleActivity`) lancées par intent ; retour via `btnRetour`
+(`finish()`).
+
+### 8.3 Contrat d'API respecté
+
+| Route | Méthode ApiService | DTO |
+|-------|-------------------|-----|
+| `GET /api/sante` | `getSante()` | `SanteResponse` (`statut`, `version?`) |
+| `GET /api/modele` | `getModele()` | `InfosModele` (8 champs, `@SerializedName("f1_spam")` avec le **chiffre 1**) |
+| `POST /api/analyser` | `analyser()` | `RequeteAnalyse` / `ReponseAnalyse` ; extraction du champ `message` en cas de 422 |
+
+`BASE_URL = "http://10.0.2.2:8000/"` ; cleartext autorisé uniquement pour `10.0.2.2`
+(`network_security_config.xml`) ; permission `INTERNET` ; `windowSoftInputMode="adjustResize"`.
+
+### 8.4 Build & tests
+
+```bash
+export JAVA_HOME="$HOME/jdk-17.0.21.1+2"   # ou Android Studio
+cd android
+./gradlew assembleDebug      # APK dans app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest  # tests JVM (ConfianceTest)
+./gradlew lintDebug          # 0 erreur attendue
+```
+
+### 8.5 Mise à jour des métriques embarquées
+
+`assets/metrics.json` est une copie de `ml/modele/metrics.json` (voir `android/METRICS.md`).
+Après réconciliation ML : `cp ml/modele/metrics.json android/app/src/main/assets/metrics.json`,
+puis rebuild. Ne jamais saisir de valeurs à la main.
+
+### 8.6 Captures finales (Étape 7)
+
+Les 4 captures attendues sont listées dans `captures/README.md` (`01_analyse_spam.png`,
+`02_analyse_ham.png`, `03_historique.png`, `04_accueil_demo.png`). Elles doivent être
+prises sur l'émulateur et commitées sur une branche dédiée, jamais directement sur
+`develop`.

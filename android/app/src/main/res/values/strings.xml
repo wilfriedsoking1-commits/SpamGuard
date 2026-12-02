@@ -2,14 +2,42 @@
 <resources>
     <string name="app_name">SpamGuard</string>
 
-    <!-- Écran principal -->
+    <!-- Écran Analyse (Étape 4) -->
+    <string name="titre_analyse">SpamGuard</string>
+    <string name="sous_titre_analyse">Détection de SMS frauduleux</string>
+    <string name="label_sms">Texte du SMS reçu</string>
     <string name="hint_sms">Collez le SMS ici…</string>
     <string name="btn_analyser">Analyser</string>
     <string name="btn_demo">SMS de démonstration</string>
+    <string name="btn_historique">Historique</string>
+    <string name="btn_modele">Modèle (métriques)</string>
     <string name="loading">Analyse en cours…</string>
 
     <!-- Résultats -->
     <string name="res_spam">Spam détecté</string>
     <string name="res_ham">Ham (légitime)</string>
-    <string name="res_score">Score de confiance</string>
+    <string name="res_pourcentage_format">%1$d %%</string>
+    <string name="res_score_format">Probabilité de spam : %1$d %%  •  Label renvoyé par l\'API : %2$s</string>
+    <string name="erreur_generique">Une erreur est survenue.</string>
+
+    <!-- Écran Modèle (Étape 6) -->
+    <string name="titre_modele">Modèle</string>
+    <string name="modele_carte_titre">Métriques du modèle entraîné</string>
+    <string name="modele_algorithme_format">Algorithme : %1$s</string>
+    <string name="modele_exactitude_format">Exactitude : %1$s</string>
+    <string name="modele_precision_format">Précision spam : %1$s</string>
+    <string name="modele_rappel_format">Rappel spam : %1$s</string>
+    <string name="modele_f1_format">F1 spam : %1$s</string>
+    <string name="modele_donnees_format">Entraînement : %1$d SMS · Test : %2$d SMS</string>
+    <string name="modele_date_format">Date d\'entraînement : %1$s</string>
+    <string name="modele_cache_banniere">API injoignable — métriques lues depuis le cache local (assets/metrics.json).</string>
+    <string name="modele_cache_banniere_detail_format">%1$s\n%2$s</string>
+    <string name="modele_erreur_format">Impossible de charger les métriques.\n%1$s</string>
+    <string name="btn_reessayer">Réessayer</string>
+
+    <!-- Écran Historique (Étape 5) -->
+    <string name="titre_historique">Historique des analyses</string>
+    <string name="btn_retour">Retour</string>
+    <string name="historique_vide">Aucune analyse pour le moment.\nAnalysez un SMS pour le voir apparaître ici.</string>
+
 </resources>
