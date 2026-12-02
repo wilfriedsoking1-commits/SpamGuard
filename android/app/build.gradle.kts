@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace = "com.wilfried.spamguard"
+    namespace = "com.supptic.spamguard"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.wilfried.spamguard"
+        applicationId = "com.supptic.spamguard"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
