@@ -128,8 +128,13 @@ public class MainActivity extends AppCompatActivity {
         txtResult.setText(spam ? R.string.res_spam : R.string.res_ham);
         txtResult.setTextColor(couleur);
 
-        // La pastille ronde affiche le pourcentage de confiance.
-        txtPastille.setText(getString(R.string.res_pourcentage_format, reponse.getConfiance()));
+        // La pastille ronde affiche la confiance dans la classe prédite :
+        // probabilité de spam pour un spam, 1 - probabilité de spam pour un ham.
+        // (Afficher brutement la probabilité de spam donnerait « 3 % » sur un ham,
+        // ce qui laissait croire à une détection peu sûre.)
+        int probabiliteSpam = reponse.getConfiance();
+        int confiance = spam ? probabiliteSpam : 100 - probabiliteSpam;
+        txtPastille.setText(getString(R.string.res_pourcentage_format, confiance));
         Drawable fond = txtPastille.getBackground();
         if (fond != null) {
             // mutate() : sinon la teinte s'appliquerait à toutes les vues
@@ -138,7 +143,9 @@ public class MainActivity extends AppCompatActivity {
         }
 
         String label = reponse.getLabel() == null ? "—" : reponse.getLabel();
-        txtScore.setText(getString(R.string.res_score_format, reponse.getConfiance())
+        // Le pourcentage n'apparaît qu'une fois : dans la pastille (confiance de
+        // la classe prédite). Ici on explicite la probabilité de spam renvoyée brute.
+        txtScore.setText(getString(R.string.res_probabilite_spam_format, probabiliteSpam)
                 + "  •  " + getString(R.string.res_label_format, label));
     }
 
