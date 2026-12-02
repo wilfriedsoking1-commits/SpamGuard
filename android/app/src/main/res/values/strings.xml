@@ -15,9 +15,8 @@
     <!-- Résultats -->
     <string name="res_spam">Spam détecté</string>
     <string name="res_ham">Ham (légitime)</string>
-    <string name="res_score">Score de confiance</string>
-    <string name="res_score_format">Confiance : %1$d %%</string>
     <string name="res_pourcentage_format">%1$d %%</string>
+    <string name="res_probabilite_spam_format">Probabilité de spam : %1$d %%</string>
     <string name="res_label_format">Label renvoyé par l\'API : %1$s</string>
     <string name="erreur_generique">Une erreur est survenue.</string>
 
