@@ -1,5 +1,10 @@
 package com.supptic.spamguard.data;
 
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
@@ -15,6 +20,9 @@ import com.supptic.spamguard.network.RetrofitClient;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -24,10 +32,16 @@ import retrofit2.Response;
  * Source unique des données (patron « Repository »).
  *
  * <p>Elle est la seule classe à connaître Retrofit : l'écran et le ViewModel
- * ne voient que des {@link Rappel} et des {@link LiveData}. Elle garde aussi
- * l'historique des analyses en mémoire.</p>
+ * ne voient que des {@link Rappel} et des {@link LiveData}. Elle conserve
+ * l'historique des analyses, persisté localement via SQLite.</p>
+ *
+ * <p>Les écritures SQLite sont sérialisées sur un exécuteur dédié. Une réponse
+ * API réussie reste un succès même si l'écriture locale échoue ; dans ce cas
+ * l'analyse est seulement conservée en mémoire et l'échec est journalisé.</p>
  */
 public class AnalyseRepository {
+
+    private static final String TAG = "AnalyseRepository";
 
     private static volatile AnalyseRepository instance = null;
 
@@ -35,19 +49,71 @@ public class AnalyseRepository {
     private final MutableLiveData<List<Analyse>> historique =
             new MutableLiveData<>(new ArrayList<Analyse>());
 
-    private AnalyseRepository() {
-        this.api = RetrofitClient.getApiService();
+    private final Handler principal = new Handler(Looper.getMainLooper());
+    private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "spamguard-historique-db");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    /**
+     * Verrou d'analyse : une seule requête réseau à la fois. Il n'est libéré
+     * qu'après la tentative de persistance, pas à la réception de la réponse.
+     */
+    private final AtomicBoolean analyseEnCours = new AtomicBoolean(false);
+
+    private volatile Context appContext;
+    private volatile HistoriqueDbHelper dbHelper;
+
+    private AnalyseRepository(Context contexte) {
+        this(RetrofitClient.getApiService(), contexte);
+    }
+
+    /** Constructeur interne, utilisé notamment par les tests instrumentés. */
+    AnalyseRepository(ApiService api, Context contexte) {
+        this.api = api;
+        if (contexte != null) {
+            this.appContext = contexte.getApplicationContext();
+            this.dbHelper = new HistoriqueDbHelper(this.appContext);
+            chargerDepuisBase();
+        }
+    }
+
+    /**
+     * Initialise le dépôt avec un contexte (idempotent). À appeler une fois,
+     * typiquement depuis {@code SpamGuardApplication.onCreate()}.
+     */
+    public static synchronized void init(Context contexte) {
+        if (contexte == null) {
+            return;
+        }
+        Context contexteApplication = contexte.getApplicationContext();
+        if (instance == null) {
+            instance = new AnalyseRepository(contexteApplication);
+        } else {
+            instance.initialiserBase(contexteApplication);
+        }
     }
 
     public static AnalyseRepository getInstance() {
         if (instance == null) {
             synchronized (AnalyseRepository.class) {
                 if (instance == null) {
-                    instance = new AnalyseRepository();
+                    instance = new AnalyseRepository(null);
                 }
             }
         }
         return instance;
+    }
+
+    /** Attache la base si le singleton a été créé avant {@link #init(Context)}. */
+    private synchronized void initialiserBase(Context contexte) {
+        if (dbHelper != null) {
+            return;
+        }
+        appContext = contexte;
+        dbHelper = new HistoriqueDbHelper(contexte);
+        chargerDepuisBase();
     }
 
     /** Historique des analyses, de la plus récente à la plus ancienne. */
@@ -58,73 +124,193 @@ public class AnalyseRepository {
     /**
      * Envoie un SMS à analyser.
      *
-     * <p>En cas de succès, le résultat est ajouté à l'historique avant d'être
-     * transmis au {@code rappel}.</p>
+     * <p>En cas de succès, l'analyse est d'abord écrite en base (ou conservée
+     * en mémoire si l'écriture échoue), puis le {@code rappel} est exécuté sur
+     * le thread principal. Le verdict de l'API n'est pas transformé en erreur
+     * par un incident de persistance locale.</p>
      */
     public void analyser(final String texte, final Rappel<ReponseAnalyse> rappel) {
-        api.analyser(new RequeteAnalyse(texte)).enqueue(new Callback<ReponseAnalyse>() {
-            @Override
-            public void onResponse(Call<ReponseAnalyse> call, Response<ReponseAnalyse> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    ReponseAnalyse reponse = response.body();
-                    ajouterALHistorique(texte, reponse);
-                    rappel.onSucces(reponse);
-                } else {
-                    rappel.onErreur(messageDErreur(response));
-                }
-            }
+        if (rappel == null) {
+            return;
+        }
+        if (!analyseEnCours.compareAndSet(false, true)) {
+            notifierErreur(rappel, "Une analyse est déjà en cours.");
+            return;
+        }
 
-            @Override
-            public void onFailure(Call<ReponseAnalyse> call, Throwable t) {
-                rappel.onErreur("Impossible de joindre le serveur. "
-                        + "Vérifiez que l'API est démarrée sur " + RetrofitClient.BASE_URL);
-            }
-        });
+        try {
+            api.analyser(new RequeteAnalyse(texte)).enqueue(new Callback<ReponseAnalyse>() {
+                @Override
+                public void onResponse(Call<ReponseAnalyse> call, Response<ReponseAnalyse> response) {
+                    if (response.isSuccessful() && response.body() != null) {
+                        persisterPuisNotifier(texte, response.body(), rappel);
+                    } else {
+                        analyseEnCours.set(false);
+                        notifierErreur(rappel, messageDErreur(response));
+                    }
+                }
+
+                @Override
+                public void onFailure(Call<ReponseAnalyse> call, Throwable t) {
+                    analyseEnCours.set(false);
+                    notifierErreur(rappel, "Impossible de joindre le serveur. "
+                            + "Vérifiez que l'API est démarrée sur " + RetrofitClient.BASE_URL);
+                }
+            });
+        } catch (RuntimeException e) {
+            // enqueue() peut lever de façon synchrone : on libère le verrou
+            // pour ne pas bloquer définitivement les analyses suivantes.
+            analyseEnCours.set(false);
+            Log.e(TAG, "Échec du lancement de l'analyse", e);
+            notifierErreur(rappel, "Erreur lors du lancement de l'analyse.");
+        }
     }
 
     /** Charge les métadonnées du modèle ({@code GET /api/modele}). */
     public void chargerModele(final Rappel<InfosModele> rappel) {
+        if (rappel == null) {
+            return;
+        }
         api.getModele().enqueue(new Callback<InfosModele>() {
             @Override
             public void onResponse(Call<InfosModele> call, Response<InfosModele> response) {
                 if (response.isSuccessful() && response.body() != null) {
-                    rappel.onSucces(response.body());
+                    executerSurPrincipal(() -> rappel.onSucces(response.body()));
                 } else {
-                    rappel.onErreur(messageDErreur(response));
+                    notifierErreur(rappel, messageDErreur(response));
                 }
             }
 
             @Override
             public void onFailure(Call<InfosModele> call, Throwable t) {
-                rappel.onErreur("Impossible de joindre le serveur. "
+                notifierErreur(rappel, "Impossible de joindre le serveur. "
                         + "Vérifiez que l'API est démarrée sur " + RetrofitClient.BASE_URL);
             }
         });
     }
 
-    /** Vide l'historique en mémoire. */
+    /**
+     * Vide durablement l'historique.
+     *
+     * <p>L'historique en mémoire n'est vidé qu'après le succès de la
+     * suppression SQLite. Si la suppression échoue, l'écran conserve donc les
+     * analyses existantes au lieu d'afficher faussement un historique vide.</p>
+     */
     public void viderHistorique() {
-        historique.setValue(new ArrayList<Analyse>());
+        final HistoriqueDbHelper helper = dbHelper;
+        if (helper == null) {
+            // Aucune base attachée : seul l'historique mémoire peut être vidé.
+            executerSurPrincipal(() -> historique.setValue(new ArrayList<Analyse>()));
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                helper.toutSupprimer();
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Échec de la suppression de l'historique", e);
+                return;
+            }
+            executerSurPrincipal(() -> historique.setValue(new ArrayList<Analyse>()));
+        });
     }
 
-    private void ajouterALHistorique(String texte, ReponseAnalyse reponse) {
-        List<Analyse> actuelles = historique.getValue();
-        List<Analyse> copie = actuelles == null
-                ? new ArrayList<Analyse>()
-                : new ArrayList<>(actuelles);
+    private void chargerDepuisBase() {
+        final HistoriqueDbHelper helper = dbHelper;
+        if (helper == null) {
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                List<Analyse> lues = helper.toutLire();
+                executerSurPrincipal(() -> historique.setValue(lues));
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Échec du chargement de l'historique", e);
+            }
+        });
+    }
 
-        Analyse analyse = new Analyse(
+    /**
+     * Tente la persistance, puis publie l'historique et notifie le rappel sur
+     * le thread principal. Le verrou d'analyse reste actif pendant l'écriture.
+     */
+    private void persisterPuisNotifier(
+            final String texte,
+            final ReponseAnalyse reponse,
+            final Rappel<ReponseAnalyse> rappel
+    ) {
+        final Analyse analyse = new Analyse(
                 texte,
                 reponse.isSpam(),
                 reponse.getLabel(),
                 reponse.getProbabiliteSpam(),
                 System.currentTimeMillis()
         );
-        copie.add(0, analyse); // la plus récente en tête
 
-        // Les callbacks Retrofit arrivent sur le thread principal ; postValue
-        // reste sûr même si ce n'était pas le cas.
-        historique.postValue(copie);
+        final HistoriqueDbHelper helper = dbHelper;
+        if (helper == null) {
+            // Pas de persistance disponible : l'analyse reste en mémoire.
+            executerSurPrincipal(() -> {
+                publierAvecAjoutMemoire(analyse);
+                analyseEnCours.set(false);
+                rappel.onSucces(reponse);
+            });
+            return;
+        }
+
+        executor.execute(() -> {
+            List<Analyse> lues = null;
+            boolean ecritureReussie = false;
+            try {
+                helper.inserer(analyse);
+                ecritureReussie = true;
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Échec de la persistance d'une analyse", e);
+            }
+
+            if (ecritureReussie) {
+                try {
+                    lues = helper.toutLire();
+                } catch (RuntimeException e) {
+                    Log.e(TAG, "Échec de la relecture de l'historique", e);
+                }
+            }
+
+            final List<Analyse> resultat = lues;
+            final boolean persiste = ecritureReussie;
+            executerSurPrincipal(() -> {
+                if (persiste && resultat != null) {
+                    historique.setValue(resultat);
+                } else {
+                    // L'API a répondu : on conserve le résultat en mémoire, sans
+                    // prétendre qu'il a été durablement enregistré.
+                    publierAvecAjoutMemoire(analyse);
+                }
+                analyseEnCours.set(false);
+                rappel.onSucces(reponse);
+            });
+        });
+    }
+
+    /** Ajoute une analyse en tête de la liste mémoire courante (thread principal). */
+    private void publierAvecAjoutMemoire(Analyse analyse) {
+        List<Analyse> actuelles = historique.getValue();
+        List<Analyse> copie = actuelles == null
+                ? new ArrayList<Analyse>()
+                : new ArrayList<>(actuelles);
+        copie.add(0, analyse);
+        historique.setValue(copie);
+    }
+
+    private void notifierErreur(Rappel<?> rappel, String message) {
+        executerSurPrincipal(() -> rappel.onErreur(message));
+    }
+
+    private void executerSurPrincipal(Runnable action) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run();
+        } else {
+            principal.post(action);
+        }
     }
 
     /**
@@ -165,5 +351,15 @@ public class AnalyseRepository {
             // Corps non JSON : on retombe sur le message générique.
         }
         return null;
+    }
+
+    /** Libère les ressources (tests instrumentés uniquement). */
+    synchronized void fermerPourTests() {
+        HistoriqueDbHelper helper = dbHelper;
+        if (helper != null) {
+            helper.close();
+            dbHelper = null;
+        }
+        executor.shutdownNow();
     }
 }

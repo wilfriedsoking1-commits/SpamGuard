@@ -1,19 +1,19 @@
 """SpamGuard — Étape 1 : Entraînement du classifieur SMS (binôme ITT3-IR).
 
-Pipeline strict du TP (Partie 1) :
+Pipeline strict du TP :
     1. Chargement du dataset UCI (TSV, tab-séparé) via pandas.
     2. Découpage train/test (80/20, stratifié, seed=42).
-    3. Comparaison de DEUX modèles candidats exacts :
+    3. Comparaison de deux modèles candidats exacts :
          - "Naive Bayes"            : TF-IDF + MultinomialNB(alpha=0.1)
          - "Régression logistique"  : TF-IDF + LogisticRegression(max_iter=1000,
                                             class_weight="balanced")
-    4. Sélection du meilleur modèle (meilleur F1 de la classe spam ;
-       départage déterministe par ordre d'insertion en cas d'égalité).
+    4. Sélection du meilleur modèle : priorité au F1 spam, puis précision spam,
+       rappel spam, exactitude, et enfin nom lexicographique (déterministe).
     5. Persistance :
-         - ml/modele/spam_model.joblib  : SEULEMENT le Pipeline gagnant (Pipeline brut).
-         - ml/modele/metrics.json       : JSON PLAT, 8 clés exactes :
-              algorithme, exactitude, precision_spam, rappel_spam, f1_spam,
-              nb_entrainement, nb_test, date_entrainement
+         - ml/modele/spam_model.joblib  : SEULEMENT le Pipeline gagnant.
+                                         L'API (Étape 2) l'utilise directement
+                                         via `modele.classes_` et `modele.predict_proba(...)`.
+         - ml/modele/metrics.json       : JSON PLAT au contrat exact du TP.
 
 Exécution :
     python ml/train.py
@@ -52,10 +52,6 @@ DOSSIER_MODELE = REPO_ROOT / "ml" / "modele"
 MODELE_FILE = "spam_model.joblib"
 METRIQUES_FILE = "metrics.json"
 
-# Noms affichés (français) dans metrics.json
-NOM_MODELE_NB = "Naive Bayes"
-NOM_MODELE_LR = "Régression logistique"
-
 
 # ---------------------------------------------------------------------------
 # 1. Chargement des données (spec exacte du TP)
@@ -74,18 +70,18 @@ def charger_donnees(path: Path = FICHIER_DATA) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# 2. Modèles candidats (definitions exactes du TP — 2 modèles, sans RandomForest)
+# 2. Modèles candidats (definitions exactes du TP — pas de SGD, pas de
+#    sublinear_tf, pas de stop_words)
 # ---------------------------------------------------------------------------
 def construire_modeles() -> dict[str, Pipeline]:
-    """Retourne les deux pipelines candidats du TP (TF-IDF 1-2gramme, min_df=2)."""
-    tfidf = lambda: TfidfVectorizer(lowercase=True, ngram_range=(1, 2), min_df=2)
+    """Retourne les deux pipelines candidats du TP."""
     return {
-        NOM_MODELE_NB: Pipeline([
-            ("tfidf", tfidf()),
+        "Naive Bayes": Pipeline([
+            ("tfidf", TfidfVectorizer(lowercase=True, ngram_range=(1, 2), min_df=2)),
             ("clf", MultinomialNB(alpha=0.1)),
         ]),
-        NOM_MODELE_LR: Pipeline([
-            ("tfidf", tfidf()),
+        "Régression logistique": Pipeline([
+            ("tfidf", TfidfVectorizer(lowercase=True, ngram_range=(1, 2), min_df=2)),
             ("clf", LogisticRegression(max_iter=1000, class_weight="balanced")),
         ]),
     }
@@ -100,8 +96,8 @@ def entrainer_choisir(
     """Entraîne les candidats, évalue sur la partie test, retourne le gagnant.
 
     Returns
-    : pipeline_gagnant : le Pipeline déjà `fit` (Pipeline brut, pas un dict)
-    : metrics : dictionnaire au format plat exact de metrics.json (8 clés)
+    : pipeline_gagnant : le Pipeline déjà `fit`
+    : metrics : dictionnaire au format plat exact de metrics.json
     : nb_entrainement, nb_test : effectifs du découpage
     """
     # Découpage 80/20 stratifié (spec exacte du TP).
@@ -123,7 +119,12 @@ def entrainer_choisir(
 
     meilleurs = None
     meilleurs_mets = None
-    meilleure_nom = None
+    meilleur_nom = None
+    # Clé de sélection (priorités décroissantes du TP) :
+    #   1. F1 spam → 2. précision spam → 3. rappel spam → 4. exactitude
+    #   → 5. nom lexicographique croissant (le plus petit gagne, déterministe).
+    # Les 4 métriques sont MAXIMISÉES ; le nom est MINIMISÉ, on l'encode donc
+    # comme le 5ᵉ élément avec une comparaison dédiée pour rester déterministe.
     for nom, pipeline in candidats.items():
         pipeline.fit(X_train, y_train)
         y_pred = pipeline.predict(X_test)
@@ -139,19 +140,30 @@ def entrainer_choisir(
                 f1_score(y_test, y_pred, pos_label="spam", zero_division=0), 4
             ),
         }
-        # Critère de sélection du TP : le MEILLEUR F1 de la classe spam.
-        # En cas d'égalité de F1 (arrondi à 4 décimales), départage déterministe
-        # par l'ordre des candidats dans le dictionnaire (insertion) :
-        # le premier rencontré l'emporte. On ne fait donc qu'un changement
-        # strict (>), jamais (>=), pour garantir la déterminisme du gagnant.
-        if meilleurs_mets is None or mets["f1_spam"] > meilleurs_mets["f1_spam"]:
-            meilleurs, meilleurs_mets, meilleure_nom = pipeline, mets, nom
+        if meilleurs_mets is None:
+            meilleurs, meilleurs_mets, meilleur_nom = pipeline, mets, nom
+            continue
+        # On veut max sur les 4 métriques, min sur le nom.
+        # On compare les 4 métriques (max) puis le nom (min).
+        mets_sup = (mets["f1_spam"], mets["precision_spam"], mets["rappel_spam"], mets["exactitude"])
+        mets_inf = (
+            meilleurs_mets["f1_spam"],
+            meilleurs_mets["precision_spam"],
+            meilleurs_mets["rappel_spam"],
+            meilleurs_mets["exactitude"],
+        )
+        if mets_sup > mets_inf:
+            meilleurs, meilleurs_mets, meilleur_nom = pipeline, mets, nom
+        elif mets_sup == mets_inf and nom < meilleur_nom:
+            # Départage par le nom (ordre lexicographique croissant).
+            meilleurs, meilleurs_mets, meilleur_nom = pipeline, mets, nom
 
     assert meilleurs is not None and meilleurs_mets is not None
+    # meilleur_nom a été maintenu pendant la boucle ; on l'utilise directement.
+    meilleure_nom = meilleur_nom
     if force:
         meilleure_nom = force
 
-    # Format plat exact du TP (8 clés, français).
     metrics = {
         "algorithme": meilleure_nom,
         **meilleurs_mets,
@@ -166,7 +178,7 @@ def entrainer_choisir(
 # 4. Persistance
 # ---------------------------------------------------------------------------
 def sauver(modeles: dict[str, Pipeline], meilleur: Pipeline, metrics: dict) -> None:
-    """Écrit le Pipeline gagnant (seul) et metrics.json (JSON plat exact)."""
+    """Écrit le Pipeline gagnant (seul) et metrics.json (format plat exact)."""
     DOSSIER_MODELE.mkdir(parents=True, exist_ok=True)
 
     # spam_model.joblib : UNIQUEMENT l'objet Pipeline gagnant.
@@ -183,10 +195,10 @@ def sauver(modeles: dict[str, Pipeline], meilleur: Pipeline, metrics: dict) -> N
 # Point d'entrée
 # ---------------------------------------------------------------------------
 def main() -> int:
-    parser = argparse.ArgumentParser(description="SpamGuard — Étape 1 (TP Partie 1)")
+    parser = argparse.ArgumentParser(description="SpamGuard — Étape 1 (TP)")
     parser.add_argument(
         "--algorithme",
-        choices=[NOM_MODELE_NB, NOM_MODELE_LR],
+        choices=["Naive Bayes", "Régression logistique"],
         default=None,
         help="Forcer un candidat (sinon comparaison des deux).",
     )
@@ -196,14 +208,14 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    # Robustesse console Windows (cp1252) pour les accents.
+    # Robustesse console Windows (cp1252) pour les accents / émojis.
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         try:
             sys.stdout.reconfigure(encoding="utf-8")
         except Exception:
             pass
 
-    print("SpamGuard - Étape 1 : Entraînement du classifieur SMS (TP, 2 modèles)")
+    print("SpamGuard - Étape 1 : Entraînement du classifieur SMS (TP)")
     print("=" * 56)
 
     df = charger_donnees()
@@ -223,7 +235,7 @@ def main() -> int:
     print("\n[3/3] Écriture des artefacts dans ml/modele/…")
     sauver(construire_modeles(), meilleur, metrics)
     print(f"  → {MODELE_FILE}  (Pipeline uniquement)")
-    print(f"  → {METRIQUES_FILE}  (JSON plat, 8 clés)")
+    print(f"  → {METRIQUES_FILE}  (JSON plat)")
 
     # Smoke test : rechargement du Pipeline brut + vérification API.
     re = joblib.load(DOSSIER_MODELE / MODELE_FILE)
