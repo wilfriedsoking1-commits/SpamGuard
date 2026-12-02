@@ -50,4 +50,7 @@ dependencies {
 
     // Gson
     implementation("com.google.code.gson:gson:2.11.0")
+
+    // Tests unitaires (JVM, sans émulateur)
+    testImplementation("junit:junit:4.13.2")
 }
