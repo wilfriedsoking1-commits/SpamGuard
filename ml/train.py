@@ -1,18 +1,18 @@
 """SpamGuard — Étape 1 : Entraînement du classifieur SMS (binôme ITT3-IR).
 
-Pipeline strict du TP :
+Pipeline strict du TP (Partie 1) :
     1. Chargement du dataset UCI (TSV, tab-séparé) via pandas.
     2. Découpage train/test (80/20, stratifié, seed=42).
-    3. Comparaison de deux modèles candidats exacts :
+    3. Comparaison de DEUX modèles candidats exacts :
          - "Naive Bayes"            : TF-IDF + MultinomialNB(alpha=0.1)
          - "Régression logistique"  : TF-IDF + LogisticRegression(max_iter=1000,
                                             class_weight="balanced")
-    4. Sélection du meilleur modèle (exactitude, puis F1 spam).
+    4. Sélection du meilleur modèle (exactitude test).
     5. Persistance :
-         - ml/modele/spam_model.joblib  : SEULEMENT le Pipeline gagnant.
-                                         L'API (Étape 2) l'utilise directement
-                                         via `modele.classes_` et `modele.predict_proba(...)`.
-         - ml/modele/metrics.json       : JSON PLAT au contrat exact du TP.
+         - ml/modele/spam_model.joblib  : SEULEMENT le Pipeline gagnant (Pipeline brut).
+         - ml/modele/metrics.json       : JSON PLAT, 8 clés exactes :
+              algorithme, exactitude, precision_spam, rappel_spam, f1_spam,
+              nb_entrainement, nb_test, date_entrainement
 
 Exécution :
     python ml/train.py
@@ -51,6 +51,10 @@ DOSSIER_MODELE = REPO_ROOT / "ml" / "modele"
 MODELE_FILE = "spam_model.joblib"
 METRIQUES_FILE = "metrics.json"
 
+# Noms affichés (français) dans metrics.json
+NOM_MODELE_NB = "Naive Bayes"
+NOM_MODELE_LR = "Régression logistique"
+
 
 # ---------------------------------------------------------------------------
 # 1. Chargement des données (spec exacte du TP)
@@ -69,18 +73,18 @@ def charger_donnees(path: Path = FICHIER_DATA) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# 2. Modèles candidats (definitions exactes du TP — pas de SGD, pas de
-#    sublinear_tf, pas de stop_words)
+# 2. Modèles candidats (definitions exactes du TP — 2 modèles, sans RandomForest)
 # ---------------------------------------------------------------------------
 def construire_modeles() -> dict[str, Pipeline]:
-    """Retourne les deux pipelines candidats du TP."""
+    """Retourne les deux pipelines candidats du TP (TF-IDF 1-2gramme, min_df=2)."""
+    tfidf = lambda: TfidfVectorizer(lowercase=True, ngram_range=(1, 2), min_df=2)
     return {
-        "Naive Bayes": Pipeline([
-            ("tfidf", TfidfVectorizer(lowercase=True, ngram_range=(1, 2), min_df=2)),
+        NOM_MODELE_NB: Pipeline([
+            ("tfidf", tfidf()),
             ("clf", MultinomialNB(alpha=0.1)),
         ]),
-        "Régression logistique": Pipeline([
-            ("tfidf", TfidfVectorizer(lowercase=True, ngram_range=(1, 2), min_df=2)),
+        NOM_MODELE_LR: Pipeline([
+            ("tfidf", tfidf()),
             ("clf", LogisticRegression(max_iter=1000, class_weight="balanced")),
         ]),
     }
@@ -95,8 +99,8 @@ def entrainer_choisir(
     """Entraîne les candidats, évalue sur la partie test, retourne le gagnant.
 
     Returns
-    : pipeline_gagnant : le Pipeline déjà `fit`
-    : metrics : dictionnaire au format plat exact de metrics.json
+    : pipeline_gagnant : le Pipeline déjà `fit` (Pipeline brut, pas un dict)
+    : metrics : dictionnaire au format plat exact de metrics.json (8 clés)
     : nb_entrainement, nb_test : effectifs du découpage
     """
     # Découpage 80/20 stratifié (spec exacte du TP).
@@ -118,6 +122,7 @@ def entrainer_choisir(
 
     meilleurs = None
     meilleurs_mets = None
+    meilleure_nom = None
     for nom, pipeline in candidats.items():
         pipeline.fit(X_train, y_train)
         y_pred = pipeline.predict(X_test)
@@ -133,23 +138,15 @@ def entrainer_choisir(
                 f1_score(y_test, y_pred, pos_label="spam", zero_division=0), 4
             ),
         }
-        # Critère de sélection : exactitude d'abord, puis F1 spam.
-        cles = (mets["exactitude"], mets["f1_spam"])
-        if meilleurs_mets is None or cles > (
-            meilleurs_mets["exactitude"],
-            meilleurs_mets["f1_spam"],
-        ):
-            meilleurs, meilleurs_mets = pipeline, mets
+        # Critère de sélection : exactitude test la plus haute.
+        if meilleurs_mets is None or mets["exactitude"] > meilleurs_mets["exactitude"]:
+            meilleurs, meilleurs_mets, meilleure_nom = pipeline, mets, nom
 
     assert meilleurs is not None and meilleurs_mets is not None
-    meilleure_nom = (
-        next(k for k, v in candidats.items() if v is meilleurs)
-        if len(candidats) > 1
-        else next(iter(candidats))
-    )
     if force:
         meilleure_nom = force
 
+    # Format plat exact du TP (8 clés, français).
     metrics = {
         "algorithme": meilleure_nom,
         **meilleurs_mets,
@@ -164,7 +161,7 @@ def entrainer_choisir(
 # 4. Persistance
 # ---------------------------------------------------------------------------
 def sauver(modeles: dict[str, Pipeline], meilleur: Pipeline, metrics: dict) -> None:
-    """Écrit le Pipeline gagnant (seul) et metrics.json (format plat exact)."""
+    """Écrit le Pipeline gagnant (seul) et metrics.json (JSON plat exact)."""
     DOSSIER_MODELE.mkdir(parents=True, exist_ok=True)
 
     # spam_model.joblib : UNIQUEMENT l'objet Pipeline gagnant.
@@ -181,10 +178,10 @@ def sauver(modeles: dict[str, Pipeline], meilleur: Pipeline, metrics: dict) -> N
 # Point d'entrée
 # ---------------------------------------------------------------------------
 def main() -> int:
-    parser = argparse.ArgumentParser(description="SpamGuard — Étape 1 (TP)")
+    parser = argparse.ArgumentParser(description="SpamGuard — Étape 1 (TP Partie 1)")
     parser.add_argument(
         "--algorithme",
-        choices=["Naive Bayes", "Régression logistique"],
+        choices=[NOM_MODELE_NB, NOM_MODELE_LR],
         default=None,
         help="Forcer un candidat (sinon comparaison des deux).",
     )
@@ -194,14 +191,14 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    # Robustesse console Windows (cp1252) pour les accents / émojis.
+    # Robustesse console Windows (cp1252) pour les accents.
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         try:
             sys.stdout.reconfigure(encoding="utf-8")
         except Exception:
             pass
 
-    print("SpamGuard - Étape 1 : Entraînement du classifieur SMS (TP)")
+    print("SpamGuard - Étape 1 : Entraînement du classifieur SMS (TP, 2 modèles)")
     print("=" * 56)
 
     df = charger_donnees()
@@ -221,7 +218,7 @@ def main() -> int:
     print("\n[3/3] Écriture des artefacts dans ml/modele/…")
     sauver(construire_modeles(), meilleur, metrics)
     print(f"  → {MODELE_FILE}  (Pipeline uniquement)")
-    print(f"  → {METRIQUES_FILE}  (JSON plat)")
+    print(f"  → {METRIQUES_FILE}  (JSON plat, 8 clés)")
 
     # Smoke test : rechargement du Pipeline brut + vérification API.
     re = joblib.load(DOSSIER_MODELE / MODELE_FILE)
