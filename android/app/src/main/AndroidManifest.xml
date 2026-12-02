@@ -26,6 +26,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Écran Modèle (Étape 6) : métriques du modèle, cache local en secours -->
+        <activity
+            android:name=".ui.ModeleActivity"
+            android:exported="false"
+            android:label="@string/titre_modele"
+            android:parentActivityName=".ui.MainActivity" />
+
         <!-- Écran Historique (Étape 5) -->
         <activity
             android:name=".ui.HistoriqueActivity"

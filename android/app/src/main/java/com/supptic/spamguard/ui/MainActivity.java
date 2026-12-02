@@ -75,6 +75,10 @@ public class MainActivity extends AppCompatActivity {
 
         btnHistorique.setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, HistoriqueActivity.class)));
+
+        Button btnModele = findViewById(R.id.btnModele);
+        btnModele.setOnClickListener(v ->
+                startActivity(new Intent(MainActivity.this, ModeleActivity.class)));
     }
 
     /** Affiche l'état courant : chargement, résultat ou erreur. */
