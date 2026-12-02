@@ -1,8 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Permet le traffic HTTP clair vers l'API locale (API local host) -->
+<!--
+    Politique réseau de SpamGuard.
+
+    Le trafic HTTP en clair (non chiffré) est interdit par défaut, SAUF vers
+    10.0.2.2 qui est l'adresse de la machine hôte vue depuis l'émulateur
+    Android : c'est là que tourne l'API FastAPI en développement.
+
+    Ne jamais ajouter ici une adresse de production : l'API réelle doit être
+    servie en HTTPS.
+-->
 <network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+
     <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">10.0.2.2</domain>
-        <domain includeSubdomains="true">localhost</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
     </domain-config>
 </network-security-config>
