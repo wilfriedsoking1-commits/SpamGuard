@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Couleurs de marque -->
+    <color name="brand_primary">#1565C0</color>
+    <color name="brand_primary_dark">#0D47A1</color>
+
+    <!-- Couleurs de résultat -->
+    <color name="spam_red">#C62828</color>
+    <color name="ham_green">#2E7D32</color>
+
+    <!-- Surfaces et textes -->
+    <color name="surface">#FAFAFA</color>
+    <color name="white">#FFFFFF</color>
+    <color name="text_primary">#212121</color>
+    <color name="text_secondary">#616161</color>
+    <color name="text_on_primary">#FFFFFF</color>
+    <color name="border">#E0E0E0</color>
+
+</resources>
