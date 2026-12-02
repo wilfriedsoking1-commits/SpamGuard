@@ -46,7 +46,11 @@ public class Analyse {
 
     /** Confiance en pourcentage arrondi (0 à 100), comme {@link ReponseAnalyse#getConfiance()}. */
     public int getConfiance() {
-        return (int) Math.round(probabiliteSpam * 100);
+        int pourcentage = (int) Math.round(probabiliteSpam * 100);
+        if (pourcentage < 0) {
+            return 0;
+        }
+        return Math.min(pourcentage, 100);
     }
 
     public Date getDate() {
