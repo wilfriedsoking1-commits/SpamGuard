@@ -1,28 +1,53 @@
 # SpamGuard
 
-Détection de SMS spam par apprentissage automatique (TF-IDF + Naive Bayes / Régression logistique), avec API FastAPI et application Android (Java).
+Application mobile de **détection de SMS spam** par apprentissage automatique : un modèle
+TF-IDF entraîné en Python (Naive Bayes / Régression logistique), exposé par une API REST
+**FastAPI**, et consommé par une application **Android (Java, MVVM + Retrofit)**.
 
-> **Cours :** Développement des Services et Applications Mobiles — SUP'PTIC, Classe ITT3-IR
+> **Contexte :** SUP'PTIC — Licence 3 IR-RC · Cours *Développement des Services et Applications Mobiles*
 > **Binôme :**
-> - **Keumeka Soking Wilfried Gullit** (Développeur A / Lead)
-> - **Habiba Mechoup Yasmine** (Développeur B)
+> - **Développeur A (Lead / Init)** — Keumeka Soking Wilfried Gullit (`wilfriedsoking1-commits`)
+> - **Développeur B (Binôme)** — Habiba Mechoup Yasmine
 
 ---
 
-## Arborescence du projet
+## 1. Présentation
+
+SpamGuard classe un SMS en **« spam »** ou **« ham »** (légitime) à l'aide d'un
+classifieur d'apprentissage automatique appliqué au jeu de données UCI
+*SMS Spam Collection* (5 574 SMS : **4 827 ham** — 86,6 % — et **747 spam** — 13,4 %).
+Le classifieur est exposé sous forme de service HTTP pour être consommé par
+l'application mobile, qui affiche le résultat et conserve un historique local.
+
+### Architecture 3 tiers
+
+| Tier | Technologie | Rôle |
+|------|-----------|------|
+| **1. Machine learning** (Python) | scikit-learn, TF-IDF, joblib | Entraîne le modèle (`ml/train.py`) et le sérialise (`spam_model.joblib`) avec ses métriques (`metrics.json`). |
+| **2. API** (FastAPI) | FastAPI + Uvicorn + Pydantic | Charge le modèle et sert les 3 routes du contrat (`api/main.py`). |
+| **3. Mobile** (Android Java) | Min SDK 24 · Java 17 · MVVM (ViewModel + LiveData) · Retrofit | Appelle l'API, affiche le résultat, gère l'historique. |
+
+La frontière entre chaque tier est un **contrat JSON figé** (voir §3) : le modèle est
+sérialisé en `joblib` côté Python, les métriques en JSON plat côté API, et les DTO
+Retrofit/Gson côté Android.
+
+---
+
+## 2. Arborescence
 
 ```text
 SpamGuard/
 ├── ml/
 │   ├── data/
-│   │   └── SMSSpamCollection       # Dataset UCI (versionné)
-│   └── modele/
-│       └── .gitkeep                # spam_model.joblib + metrics.json (Étape 1)
+│   │   └── SMSSpamCollection       # Dataset UCI (5574 SMS, versionné)
+│   ├── modele/
+│   │   ├── spam_model.joblib       # Pipeline TF-IDF + classifieur (versionné)
+│   │   └── metrics.json            # Métriques du modèle retenu (JSON plat, versionné)
+│   └── train.py                    # Entraînement + comparaison + sélection
 ├── api/
-│   └── .gitkeep                    # main.py — API FastAPI (Étape 2)
+│   └── main.py                     # API FastAPI (3 routes du contrat)
 ├── android/                        # Application Android Studio (Java, Min SDK 24)
-├── captures/
-│   └── .gitkeep                    # 4 captures d'écran (Étape 7)
+├── captures/                       # 4 captures d'écran (Étape 7)
 ├── requirements.txt
 ├── .gitignore
 ├── README.md
@@ -31,90 +56,137 @@ SpamGuard/
 
 ---
 
-## Étape 1 — Entraînement ML
+## 3. Contrat d'API (FastAPI — `api/main.py`)
 
-- Méthode principale : **TF-IDF Vectorizer**
-- Modèles comparés :
-  - **Naive Bayes** (multinomial)
-  - **Régression logistique** (SGD)
-- Métriques : précision, rappel, F1-score, matrice de confusion
-- Artefacts : `ml/modele/spam_model.joblib` + `ml/modele/metrics.json`
-- Branche : `feature/ml-training`
+| Méthode | Route | Corps / réponse |
+|---------|-------|-----------------|
+| `GET`  | `/api/sante`    | → `{ "statut": "ok", "version": "1.0.0" }` |
+| `GET`  | `/api/modele`   | → le JSON plat de `metrics.json` (8 clés : `algorithme`, `exactitude`, `precision_spam`, `rappel_spam`, `f1_spam`, `nb_entrainement`, `nb_test`, `date_entrainement`) |
+| `POST` | `/api/analyser` | ← `{ "texte": "…" }` (1–1000 car., `strip_whitespace`) → `{ "spam": bool, "label": "ham"\|"spam", "probabilite_spam": float }` |
 
----
-
-## Étape 2 — API FastAPI
-
-- Framework : FastAPI + Uvicorn
-- Routes :
-  - `GET /api/sante` — endpoint de santé (retourne le statut du service)
-  - `GET /api/modele` — retourne les métadonnées du modèle (metrics, version)
-  - `POST /api/analyser` — accepte un SMS en corps JSON `{ "sms": "..." }`, retourne `{ "label": "spam"|"ham", "score": 0.0–1.0 }`
-- Branche : `feature/api`
+En cas de texte invalide (vide, absent ou > 1000 caractères), l'API renvoie **422**
+avec la réponse plate :
+```json
+{ "status": 422, "message": "Le texte doit contenir entre 1 et 1000 caractères." }
+```
 
 ---
 
-## Étapes 3 à 5 — Application Android
+## 4. Installation & lancement
 
-| Étape | Contenu | Branche |
-|-------|---------|---------|
-| 3 | Configuration Retrofit + service API | `feature/android-network` |
-| 4 | ViewModel + écran d'analyse (appel API) | `feature/android-analyse` |
-| 5 | Écran Historique (persistance locale) | `feature/android-historique` |
-| 6 | Intégration du modèle (démo hors-ligne) | `feature/android-modele` |
-
-Architecture : MVVM (ViewModel + LiveData + Retrofit).
-Min SDK : 24 · Compile SDK : 34 · Java 17.
-
----
-
-## Étape 7 — Captures d'écran
-
-4 captures à placer dans `captures/` :
-1. Écran d'analyse (SMS spam détecté)
-2. Écran d'analyse (SMS ham)
-3. Écran Historique
-4. Écran principal avec bouton « Démo »
-
-Branche : `feature/captures`
-
----
-
-## Installation
-
-### 1. Cloner le dépôt
+### 4.1. Cloner le dépôt
 
 ```bash
 git clone <url-du-depot> spamguard
 cd spamguard
 ```
 
-### 2. Python (ML + API)
+### 4.2. Environnement Python (ML + API)
 
 ```bash
 python -m venv .venv
 # Windows :
-# .venv\Scripts\activate
-# Linux/macOS :
-# source .venv/bin/activate
+.venv\Scripts\activate
+# Linux / macOS :
+source .venv/bin/activate
 
 pip install -r requirements.txt
 ```
 
-### 3. Android
+### 4.3. Entraîner le modèle (Étape 1)
+
+```bash
+python ml/train.py
+```
+> Produit `ml/modele/spam_model.joblib` (Pipeline retenu) et `ml/modele/metrics.json`.
+> Optionnel : `python ml/train.py --algorithme "Naive Bayes"` pour forcer un candidat.
+
+### 4.4. Lancer l'API (Étape 2)
+
+```bash
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+> Lancer depuis le dossier `api/` (ou avec `--app-dir api`). L'interface Swagger est
+> disponible sur `http://0.0.0.0:8000/docs`.
+
+### 4.5. Application Android (Étapes 3–6)
 
 Ouvrir le dossier `android/` dans Android Studio (Min SDK 24, compileSdk 34, Java 17).
+Configurer l'URL de base Retrofit vers l'API (ex. `http://10.0.2.2:8000` sur émulateur).
 
 ---
 
-## Branches
+## 5. Résultats de l'Étape 1 — Comparaison des modèles
 
-- `main` — dépôt stable, ne se merge que via PR validées.
+Entraînement sur le dataset UCI (5 574 SMS), découpage **train 4 459 / test 1 115**
+(80/20, stratifié, `random_state=42`). Vectorisation **TF-IDF** (unigrammes + bigrammes,
+`min_df=2`). Métriques relevées **sur le jeu de test** :
+
+| Métrique (classe `spam`) | Naive Bayes | Régression logistique |
+|--------------------------|:-----------:|:---------------------:|
+| Exactitude (accuracy)    | **0,9874**  | 0,9830 |
+| Précision spam           | **0,9927**  | 0,9392 |
+| Rappel spam              | 0,9128      | **0,9329** |
+| F1 spam                  | **0,9510**  | 0,9360 |
+| Matrice de confusion `[ham; spam]` | `[[965, 1], [13, 136]]` | `[[957, 9], [10, 139]]` |
+
+> Légende matrice : `[[TP_ham, FN_ham], [FP_spam, TN_spam]]` — première ligne = classe
+> `ham`, deuxième ligne = classe `spam`.
+
+**Modèle retenu : Naive Bayes** — il obtient à la fois la meilleure exactitude (0,9874)
+et le meilleur F1 spam (0,9510), avec une précision spam quasi parfaite (0,9927). C'est ce
+pipeline (TF-IDF + `MultinomialNB(alpha=0.1)`) qui est sérialisé dans
+`ml/modele/spam_model.joblib` et servi par l'API.
+
+---
+
+## 6. Réponses aux questions de l'Étape 1
+
+### Q1 — Exactitude d'un modèle « naïf » qui répond toujours `ham`, et pourquoi l'exactitude est trompeuse
+
+Le dataset est **déséquilibré** : 4 827 ham (86,6 %) contre 747 spam (13,4 %).
+Un modèle qui prédit systématiquement `ham` réussit 4 827 SMS sur 5 574, soit une
+**exactitude de ≈ 86,6 %** (0,866). Ce chiffre semble « correct » mais le modèle n'a
+apparemment rien appris : il **manque 100 % des spams** (rappel spam = 0) et ne distingue
+rien. L'exactitude globale est donc **trompeuse sur un jeu déséquilibré** — elle est
+dominée par la classe majoritaire (`ham`). C'est pourquoi le TP impose de raisonner sur
+les métriques **par classe** (précision, rappel, F1) et sur la matrice de confusion, et
+non sur l'exactitude seule. Un modèle « bon » doit ici faire bien mieux que le taux de
+ham (86,6 %) tout en capturant les spams.
+
+### Q2 — Faux positif vs faux négatif dans un filtre anti-arnaque, et métrique à surveiller
+
+- **Faux négatif (FN)** = un **spam classé `ham`** : l'arnaque **passe et atteint
+  l'utilisateur**. C'est le plus dangereux pour un filtre anti-arnaque (fraude, usurpation
+  d'identité, propagation).
+- **Faux positif (FP)** = un **SMS légitime classé `spam`** : l'utilisateur perd un message
+  utile, mais ce n'est pas rédhibitoir.
+
+Priorité absolue : **minimiser les faux négatifs**, donc surveiller en premier le
+**rappel (recall) sur la classe `spam`** — la fraction de spams réellement capturés. On
+veut qu'il soit le plus élevé possible. La **F1 spam** (moyenne harmonique précision/rappel)
+est la métrique de synthèse à suivre, car elle pénalise un modèle qui augmente le rappel
+en dégradant la précision. Dans la comparaison ci-dessus, Naive Bayes offre un excellent
+équilibre (précision spam 0,9927 + rappel spam 0,9128 → F1 0,9510, seulement 13 spams manqués
+sur 149).
+
+---
+
+## 7. Branches & étapes du TP
+
+- `main` — dépôt stable, merge uniquement via PR validées.
 - `develop` — branche de développement principale, cible des PR `feature/*`.
-- `feature/ml-training` — Étape 1 (ML)
-- `feature/api` — Étape 2 (FastAPI)
-- `feature/android-network` — Étape 3 (Retrofit)
-- `feature/android-analyse` — Étape 4 (analyse)
-- `feature/android-historique` — Étape 5 (historique)
-- `feature/android-modele` — Étape 6 (modèle local)
-- `feature/captures` — Étape 7 (captures)
+
+| Étape | Contenu | Branche |
+|-------|---------|---------|
+| 0 | Initialisation du dépôt, squelettes | `main` / `develop` |
+| 1 | Entraînement ML (`ml/train.py`) + artefacts | `feature/ml-training` |
+| 2 | API FastAPI (`api/main.py`) | `feature/api` |
+| 3 | Android — configuration Retrofit + service API | `feature/android-network` |
+| 4 | Android — écran d'analyse (ViewModel + LiveData) | `feature/android-analyse` |
+| 5 | Android — écran Historique (persistance locale) | `feature/android-historique` |
+| 6 | Android — démo hors-ligne (modèle embarqué) | `feature/android-modele` |
+| 7 | Captures d'écran (`captures/`) | `feature/captures` |
+
+Chaque étape est développée sur sa branche `feature/*` et intégrée vers `develop` par
+Pull Request croisée.
