@@ -149,8 +149,7 @@ public class MainActivity extends AppCompatActivity {
         String label = reponse.getLabel() == null ? "—" : reponse.getLabel();
         // Le pourcentage n'apparaît qu'une fois : dans la pastille (confiance de
         // la classe prédite). Ici on explicite la probabilité de spam renvoyée brute.
-        txtScore.setText(getString(R.string.res_probabilite_spam_format, probabiliteSpam)
-                + "  •  " + getString(R.string.res_label_format, label));
+        txtScore.setText(getString(R.string.res_score_format, probabiliteSpam, label));
     }
 
     private void afficherErreur(String message) {
