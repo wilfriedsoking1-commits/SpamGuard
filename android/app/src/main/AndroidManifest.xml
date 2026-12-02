@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.supptic.spamguard">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Accès réseau pour l'API FastAPI -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -26,6 +25,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Écran Modèle (Étape 6) : métriques du modèle, cache local en secours -->
+        <activity
+            android:name=".ui.ModeleActivity"
+            android:exported="false"
+            android:label="@string/titre_modele"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <!-- Écran Historique (Étape 5) -->
+        <activity
+            android:name=".ui.HistoriqueActivity"
+            android:exported="false"
+            android:label="@string/titre_historique"
+            android:parentActivityName=".ui.MainActivity" />
 
     </application>
 

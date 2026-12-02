@@ -3,6 +3,7 @@ package com.supptic.spamguard.network;
 import com.supptic.spamguard.model.InfosModele;
 import com.supptic.spamguard.model.RequeteAnalyse;
 import com.supptic.spamguard.model.ReponseAnalyse;
+import com.supptic.spamguard.model.SanteResponse;
 
 import retrofit2.Call;
 import retrofit2.http.Body;
@@ -15,6 +16,16 @@ import retrofit2.http.POST;
  * <p>Retrofit génère l'implémentation à partir de cette interface.</p>
  */
 public interface ApiService {
+
+    /**
+     * Vérifie que l'API est joignable.
+     *
+     * <p>Réponse : {@code {"statut": "ok"}} (et éventuellement
+     * {@code "version"}). Utilisé comme sonde de santé pour distinguer un
+     * serveur arrêté d'un appel métier en erreur.</p>
+     */
+    @GET("api/sante")
+    Call<SanteResponse> getSante();
 
     /**
      * Analyse un SMS.
