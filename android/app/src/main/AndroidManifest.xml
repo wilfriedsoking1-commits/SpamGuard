@@ -27,6 +27,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Écran Historique (Étape 5) -->
+        <activity
+            android:name=".ui.HistoriqueActivity"
+            android:exported="false"
+            android:label="@string/titre_historique"
+            android:parentActivityName=".ui.MainActivity" />
+
     </application>
 
 </manifest>
