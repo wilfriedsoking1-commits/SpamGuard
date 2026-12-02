@@ -107,8 +107,8 @@ public class ModeleActivity extends AppCompatActivity {
             }
             // On garde la cause réseau sous la bannière, pour que le correcteur
             // sache pourquoi les métriques viennent du cache.
-            txtBanniere.setText(getString(R.string.modele_cache_banniere)
-                    + "\n" + message);
+            txtBanniere.setText(getString(R.string.modele_cache_banniere_detail_format,
+                    getString(R.string.modele_cache_banniere), message));
         });
     }
 
