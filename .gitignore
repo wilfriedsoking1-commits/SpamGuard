@@ -1,0 +1,43 @@
+# ---- Python / ML ----
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.venv/
+venv/
+env/
+*.joblib
+ml/modele/spam_model.joblib
+ml/modele/metrics.json
+*.pt
+*.onnx
+.ipynb_checkpoints/
+
+# ---- Données brutes locales (le dataset UCI est versionné dans ml/data) ----
+ml/data/*.backup
+*.log
+
+# ---- Environnement / secrets ----
+.env
+.env.*
+
+# ---- Android ----
+android/.gradle/
+android/build/
+android/*/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/.DS_Store
+android/captures/
+
+# ---- Systèmes d'exploitation ----
+.DS_Store
+Thumbs.db
+
+# ---- Éditeurs / IDE ----
+.vscode/
+.idea/
+*.swp
+*~

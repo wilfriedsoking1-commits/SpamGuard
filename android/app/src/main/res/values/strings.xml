@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SpamGuard</string>
+
+    <!-- Écran principal -->
+    <string name="hint_sms">Collez le SMS ici…</string>
+    <string name="btn_analyser">Analyser</string>
+    <string name="btn_demo">SMS de démonstration</string>
+    <string name="loading">Analyse en cours…</string>
+
+    <!-- Résultats -->
+    <string name="res_spam">Spam détecté</string>
+    <string name="res_ham">Ham (légitime)</string>
+    <string name="res_score">Score de confiance</string>
+</resources>
