@@ -61,6 +61,7 @@
                 android:background="@drawable/bg_card"
                 android:gravity="top|start"
                 android:hint="@string/hint_sms"
+                android:importantForAutofill="no"
                 android:inputType="textMultiLine|textCapSentences"
                 android:maxLength="1000"
                 android:minLines="4"
