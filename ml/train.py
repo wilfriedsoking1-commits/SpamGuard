@@ -7,7 +7,8 @@ Pipeline strict du TP (Partie 1) :
          - "Naive Bayes"            : TF-IDF + MultinomialNB(alpha=0.1)
          - "Régression logistique"  : TF-IDF + LogisticRegression(max_iter=1000,
                                             class_weight="balanced")
-    4. Sélection du meilleur modèle (exactitude test).
+    4. Sélection du meilleur modèle (meilleur F1 de la classe spam ;
+       départage déterministe par ordre d'insertion en cas d'égalité).
     5. Persistance :
          - ml/modele/spam_model.joblib  : SEULEMENT le Pipeline gagnant (Pipeline brut).
          - ml/modele/metrics.json       : JSON PLAT, 8 clés exactes :
@@ -138,8 +139,12 @@ def entrainer_choisir(
                 f1_score(y_test, y_pred, pos_label="spam", zero_division=0), 4
             ),
         }
-        # Critère de sélection : exactitude test la plus haute.
-        if meilleurs_mets is None or mets["exactitude"] > meilleurs_mets["exactitude"]:
+        # Critère de sélection du TP : le MEILLEUR F1 de la classe spam.
+        # En cas d'égalité de F1 (arrondi à 4 décimales), départage déterministe
+        # par l'ordre des candidats dans le dictionnaire (insertion) :
+        # le premier rencontré l'emporte. On ne fait donc qu'un changement
+        # strict (>), jamais (>=), pour garantir la déterminisme du gagnant.
+        if meilleurs_mets is None or mets["f1_spam"] > meilleurs_mets["f1_spam"]:
             meilleurs, meilleurs_mets, meilleure_nom = pipeline, mets, nom
 
     assert meilleurs is not None and meilleurs_mets is not None
