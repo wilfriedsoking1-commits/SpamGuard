@@ -36,6 +36,9 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
 
+    // Material 3 (thème et composants — Étape 4)
+    implementation("com.google.android.material:material:1.12.0")
+
     // ViewModel + LiveData (architecture MVVM — Étape 3)
     implementation("androidx.lifecycle:lifecycle-viewmodel:2.8.4")
     implementation("androidx.lifecycle:lifecycle-livedata:2.8.4")
