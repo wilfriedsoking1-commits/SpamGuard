@@ -39,5 +39,10 @@
     <string name="titre_historique">Historique des analyses</string>
     <string name="btn_retour">Retour</string>
     <string name="historique_vide">Aucune analyse pour le moment.\nAnalysez un SMS pour le voir apparaître ici.</string>
+    <string name="action_vider">Vider</string>
+
+    <!-- Menu principal (Étape 6.5) -->
+    <string name="menu_historique">Historique</string>
+    <string name="menu_modele">Modèle</string>
 
 </resources>

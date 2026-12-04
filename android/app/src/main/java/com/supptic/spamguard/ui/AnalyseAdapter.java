@@ -8,39 +8,54 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.supptic.spamguard.R;
 import com.supptic.spamguard.model.Analyse;
 
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Date;
-import java.util.List;
 import java.util.Locale;
 
 /**
- * Adaptateur de l'écran Historique (Étape 5).
+ * Adaptateur de l'écran Historique (Étape 5 — Développeur A).
  *
- * <p>Il reçoit la liste des {@link Analyse} conservée par le dépôt et crée une
- * ligne {@code item_analyse.xml} par analyse, la plus récente en premier.</p>
+ * <p>Utilise {@link ListAdapter} + {@link DiffUtil} pour un diff incrémental
+ * efficace (pas de {@code notifyDataSetChanged} global). Le format d'heure
+ * est {@code HH:mm} conforme à la Partie 3 du TD.</p>
  */
-public class AnalyseAdapter extends RecyclerView.Adapter<AnalyseAdapter.AnalyseViewHolder> {
+public class AnalyseAdapter extends ListAdapter<Analyse, AnalyseAdapter.AnalyseViewHolder> {
 
-    private static final String FORMAT_DATE = "dd/MM/yyyy HH:mm";
+    /** Format d'heure exigé par la Partie 3 du TD : HH:mm. */
+    private static final String FORMAT_HEURE = "HH:mm";
 
-    private final List<Analyse> analyses = new ArrayList<>();
-    private final SimpleDateFormat formatDate =
-            new SimpleDateFormat(FORMAT_DATE, Locale.FRANCE);
+    private final SimpleDateFormat formatHeure =
+            new SimpleDateFormat(FORMAT_HEURE, Locale.FRANCE);
 
-    /** Remplace le contenu de la liste affichée. */
-    public void setAnalyses(List<Analyse> nouvelles) {
-        analyses.clear();
-        if (nouvelles != null) {
-            analyses.addAll(nouvelles);
-        }
-        notifyDataSetChanged();
+    public AnalyseAdapter() {
+        super(DIFF_CALLBACK);
     }
+
+    /** Comparaison déterministe pour DiffUtil (identité par horodatage + texte). */
+    private static final DiffUtil.ItemCallback<Analyse> DIFF_CALLBACK =
+            new DiffUtil.ItemCallback<Analyse>() {
+                @Override
+                public boolean areItemsTheSame(@NonNull Analyse oldItem,
+                                                @NonNull Analyse newItem) {
+                    return oldItem.getHorodatage() == newItem.getHorodatage()
+                            && oldItem.getTexte().equals(newItem.getTexte());
+                }
+
+                @Override
+                public boolean areContentsTheSame(@NonNull Analyse oldItem,
+                                                   @NonNull Analyse newItem) {
+                    return oldItem.isSpam() == newItem.isSpam()
+                            && oldItem.getProbabiliteSpam() == newItem.getProbabiliteSpam()
+                            && oldItem.getLabel().equals(newItem.getLabel());
+                }
+            };
 
     @NonNull
     @Override
@@ -52,13 +67,7 @@ public class AnalyseAdapter extends RecyclerView.Adapter<AnalyseAdapter.AnalyseV
 
     @Override
     public void onBindViewHolder(@NonNull AnalyseViewHolder holder, int position) {
-        Analyse analyse = analyses.get(position);
-        holder.bind(analyse, formatDate);
-    }
-
-    @Override
-    public int getItemCount() {
-        return analyses.size();
+        holder.bind(getItem(position));
     }
 
     /** Une ligne de l'historique. */
@@ -74,36 +83,32 @@ public class AnalyseAdapter extends RecyclerView.Adapter<AnalyseAdapter.AnalyseV
             txtTexte = itemView.findViewById(R.id.txtTexte);
             txtBadge = itemView.findViewById(R.id.txtBadge);
             txtScore = itemView.findViewById(R.id.txtScore);
-            txtDate = itemView.findViewById(R.id.txtDate);
+            txtDate  = itemView.findViewById(R.id.txtDate);
         }
 
-        void bind(Analyse analyse, SimpleDateFormat formatDate) {
+        void bind(Analyse analyse) {
             txtTexte.setText(analyse.getTexte());
 
             boolean spam = analyse.isSpam();
             String label = analyse.getLabel();
             txtBadge.setText(label == null || label.isEmpty()
-                    ? (spam ? "spam" : "ham")
+                    ? (spam ? "SPAM" : "HAM")
                     : label.toUpperCase(Locale.FRANCE));
 
             int couleur = ContextCompat.getColor(itemView.getContext(),
                     spam ? R.color.spam_red : R.color.ham_green);
-
             Drawable fond = txtBadge.getBackground();
             if (fond != null) {
                 fond.mutate().setTint(couleur);
             }
 
-            // Même convention que l'écran Analyse : la pastille indique la
-            // confiance de la classe prédite. Afficher la probabilité de spam
-            // brute donnerait « 1 % » sur un ham, alors que la décision est sûre.
             int probabiliteSpam = analyse.getConfiance();
             int confiance = spam ? probabiliteSpam : 100 - probabiliteSpam;
             txtScore.setText(itemView.getContext()
                     .getString(R.string.res_pourcentage_format, confiance));
 
             Date date = analyse.getDate();
-            txtDate.setText(date == null ? "" : formatDate.format(date));
+            txtDate.setText(date == null ? "" : new SimpleDateFormat(FORMAT_HEURE, Locale.FRANCE).format(date));
         }
     }
 }
