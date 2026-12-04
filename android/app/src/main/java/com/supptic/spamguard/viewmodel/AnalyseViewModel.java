@@ -46,6 +46,14 @@ public class AnalyseViewModel extends ViewModel {
     }
 
     /**
+     * Vide durablement l'historique (mémoire + SQLite).
+     * Appelé par le menu « Vider » de l'écran Historique (Étape 5).
+     */
+    public void viderHistorique() {
+        repository.viderHistorique();
+    }
+
+    /**
      * Analyse un SMS.
      *
      * <p>Le texte est vérifié d'abord sur le téléphone (1 à 1000 caractères)

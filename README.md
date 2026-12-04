@@ -247,7 +247,12 @@ puis rebuild. Ne jamais saisir de valeurs à la main.
 
 ### 8.6 Captures finales (Étape 7)
 
-Les 4 captures attendues sont listées dans `captures/README.md` (`01_analyse_spam.png`,
-`02_analyse_ham.png`, `03_historique.png`, `04_accueil_demo.png`). Elles doivent être
+Les 4 captures attendues (noms conformes au TD) :
+- `captures/spam.png` — écran Analyse, SMS spam détecté
+- `captures/fiable.png` — écran Analyse, SMS légitime (ham)
+- `captures/historique.png` — écran Historique (≥ 2 analyses)
+- `captures/modele.png` — écran Modèle (métriques du modèle entraîné)
+
+Elles doivent être
 prises sur l'émulateur et commitées sur une branche dédiée, jamais directement sur
 `develop`.
