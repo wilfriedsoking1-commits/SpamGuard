@@ -3,6 +3,8 @@ package com.supptic.spamguard.ui;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -79,6 +81,30 @@ public class MainActivity extends AppCompatActivity {
         Button btnModele = findViewById(R.id.btnModele);
         btnModele.setOnClickListener(v ->
                 startActivity(new Intent(MainActivity.this, ModeleActivity.class)));
+    }
+
+    /**
+     * Menu de la barre d'action (Étape 6.5) : accès rapide à Historique et Modèle.
+     * Le menu est défini dans res/menu/menu_main.xml et géré ici (point de fusion 6.5-3).
+     */
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.menu_main, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        int id = item.getItemId();
+        if (id == R.id.action_historique) {
+            startActivity(new Intent(this, HistoriqueActivity.class));
+            return true;
+        }
+        if (id == R.id.action_modele) {
+            startActivity(new Intent(this, ModeleActivity.class));
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
     }
 
     /** Affiche l'état courant : chargement, résultat ou erreur. */

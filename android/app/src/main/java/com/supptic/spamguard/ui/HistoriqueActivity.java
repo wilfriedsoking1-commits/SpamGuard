@@ -1,6 +1,8 @@
 package com.supptic.spamguard.ui;
 
 import android.os.Bundle;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
 
@@ -16,47 +18,61 @@ import com.supptic.spamguard.viewmodel.AnalyseViewModel;
 import java.util.List;
 
 /**
- * Écran Historique (Étape 5).
+ * Écran Historique (Étape 5 — Développeur A).
  *
- * <p>Il réutilise le {@link AnalyseViewModel} existant : l'historique est
- * conservé par le dépôt (singleton), donc il est déjà rempli par les analyses
- * faites sur l'écran principal.</p>
+ * <p>Consulte l'historique des analyses SMS, alimenté par le {@link AnalyseViewModel}
+ * partagé avec l'écran Analyse (repository singleton + persistance SQLite).
+ * Menu : bouton « Vider » (action_vider) pour supprimer l'historique durablement.</p>
  */
 public class HistoriqueActivity extends AppCompatActivity {
 
     private AnalyseAdapter adapter;
+    private AnalyseViewModel viewModel;
+    private TextView txtVide;
+    private RecyclerView recycler;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_historique);
 
-        RecyclerView recyclerView = findViewById(R.id.recyclerHistorique);
-        TextView txtVide = findViewById(R.id.txtHistoriqueVide);
+        txtVide   = findViewById(R.id.txtHistoriqueVide);
+        recycler  = findViewById(R.id.recyclerHistorique);
 
         adapter = new AnalyseAdapter();
-        recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        recyclerView.setAdapter(adapter);
+        recycler.setLayoutManager(new LinearLayoutManager(this));
+        recycler.setAdapter(adapter);
 
-        AnalyseViewModel viewModel = new ViewModelProvider(this).get(AnalyseViewModel.class);
-        viewModel.getHistorique().observe(this, analyses -> {
-            adapter.setAnalyses(analyses);
-
-            boolean vide = analyses == null || analyses.isEmpty();
-            txtVide.setVisibility(vide ? View.VISIBLE : View.GONE);
-            recyclerView.setVisibility(vide ? View.GONE : View.VISIBLE);
-
-            if (!vide) {
-                recyclerView.scrollToPosition(0);
-            }
-        });
+        viewModel = new ViewModelProvider(this).get(AnalyseViewModel.class);
+        viewModel.getHistorique().observe(this, this::afficher);
 
         findViewById(R.id.btnRetour).setOnClickListener(v -> finish());
+    }
 
-        // Résumé dans le journal, utile pendant la mise au point.
-        List<Analyse> dejaConnues = viewModel.getHistorique().getValue();
-        if (dejaConnues != null) {
-            adapter.setAnalyses(dejaConnues);
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.menu_historique, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == R.id.action_vider) {
+            viewModel.viderHistorique();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void afficher(List<Analyse> analyses) {
+        List<Analyse> liste = (analyses != null) ? analyses : List.of();
+        adapter.submitList(liste);
+
+        boolean vide = liste.isEmpty();
+        txtVide.setVisibility(vide ? View.VISIBLE : View.GONE);
+        recycler.setVisibility(vide ? View.GONE : View.VISIBLE);
+        if (!vide) {
+            recycler.scrollToPosition(0);
         }
     }
 }
