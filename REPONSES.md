@@ -1,6 +1,6 @@
 # SpamGuard — Réponses aux questions du cours
 
-> **Binôme :** KEUMEKA SOKING Wilfried (Dév A) · Yasmine Habiba (Dév B)
+> **Binôme :** KEUMEKA SOKING Wilfried (Dév A) · Yassmine Habiba (Dév B)
 > **Cours :** Développement des Services et Applications Mobiles — SUP'PTIC, Licence 3 ITT-IR
 
 ---
@@ -135,10 +135,10 @@ mais pas déployable tel quel sur du trafic français réel.
 
 ## Note d'attribution (historique Git)
 
-Les commits Android antérieurs au 7 décembre 2026 contiennent un trailer
+Les commits antérieurs au 7 décembre 2026 contenaient un trailer
 `Co-Authored-By: Codebuff <noreply@codebuff.com>` ajouté automatiquement par
-l'assistant de codage utilisé pendant le développement. **L'auteur humain de
-tout le travail Android est Yasmine Habiba** (`elhabibi702@gmail.com`,
-GitHub `elhabibi30`). L'historique partagé n'a volontairement pas été réécrit
-(branches déjà publiées et PR ouvertes) ; aucun nouveau trailer de ce type
-n'est ajouté à partir de maintenant.
+l'assistant de codage utilisé pendant le développement. **L'historique Git a
+été réécrit le 7 décembre 2026** : ces trailers ont été supprimés de tous les
+messages de commits et le nom de l'auteure a été uniformisé en
+**Yassmine Habiba** (`elhabibi702@gmail.com`, GitHub `elhabibi30`). Aucun
+trailer de ce type n'est ajouté à partir de maintenant.
