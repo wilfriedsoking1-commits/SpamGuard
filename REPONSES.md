@@ -87,32 +87,58 @@ L'historique **survit donc à la fermeture complète de l'application**.
 
 ## Test bonus (Étape 4.8 & 7.3) — SMS d'arnaque en français
 
-### Test réalisé
-SMS d'arnaque en français :
-> « Félicitations ! Vous avez gagné 500 000 FCFA. Cliquez vite sur
-> http://bit.ly/gain-rapide pour réclamer votre prix. »
+### Protocole réellement exécuté
+API locale lancée avec `uvicorn main:app --port 8000`, puis appels
+`POST /api/analyser` sur le modèle Naive Bayes TF-IDF versionné dans
+`ml/modele/spam_model.joblib` (mêmes artefacts que l'APK). Les valeurs
+ci-dessous sont **mesurées**, pas estimées.
 
-### Résultat
-Le modèle le classe **spam** avec une confiance élevée (≈ 99 %).
+| SMS testé | `label` | `probabilite_spam` | Verdict |
+|---|---|---|---|
+| « Félicitations ! Vous avez gagné 500 000 FCFA. Cliquez vite sur http://bit.ly/gain-rapide pour réclamer votre prix. » | `spam` | **0,929** | ✅ détecté |
+| « Votre colis est en attente. Payez 2,99 EUR de frais sur http://livr-fr.info pour le recevoir. » | `spam` | **0,636** | ✅ détecté |
+| « URGENT: votre compte bancaire est suspendu. Verifiez vos informations sur http://secure-banque.net » | `spam` | **0,965** | ✅ détecté |
+| « Bonjour, as-tu 5 min pour un café ? » (témoin légitime) | `spam` | **0,789** | ❌ **faux positif** |
+
+**Résultat principal :** le SMS d'arnaque en français est bien classé `spam`,
+avec une probabilité mesurée de **0,929** (et non ≈ 99 % : l'estimation
+précédente n'avait pas été vérifiée).
 
 ### Explication technique
 Le modèle est entraîné **exclusivement sur le corpus UCI *SMS Spam Collection*,
-100 % anglophone** (5 574 SMS en anglais britannique/malaysien). Il utilise une
-vectorisation **TF-IDF (unigrammes + bigrammes, `min_df=2`)** qui ne comprend
-que le vocabulaire du corpus d'entraînement.
+100 % anglophone** (5 574 SMS). Sa vectorisation **TF-IDF (unigrammes +
+bigrammes, `min_df=2`)** ne contient donc aucun mot français. Sur un texte
+français, presque tous les termes sont hors vocabulaire (OOV) ; la décision
+repose sur les **signaux structurels** généralisés pendant l'entraînement :
+URL/lien court, chiffres, ponctuation d'urgence, motif loterie/prime. Ces
+signaux expliquent la détection des trois arnaques… mais aussi le **faux
+positif** sur le message légitime.
 
-Les mots-clés de l'arnaque en français (« Félicitations », « gagné », « cliquez »,
-« prix ») n'apparaissent **pas** dans le vocabulaire TF-IDF du modèle. Cependant,
-les **motifs structurels** qui se sont généralisés pendant l'entraînement
-(présence d'une URL/lien, ponctuation d'urgence « ! », mot « 500 000 »,
-« cliquez », pattern de loterie/prime) activent des bigrammes TF-IDF qui
-correspondent à ceux observés dans les spams anglophones du corpus
-(`claim`, `prize`, `click`, `win`). Le modèle exploite donc ces **signaux
-trans-langue** (liens courts, chiffres, exclamation) pour prédire `spam`.
+### Limite de généralisation inter-langue (constatée)
+Le témoin « Bonjour, as-tu 5 min pour un café ? » est classé `spam` à 0,789 :
+ce n'est pas un cas hypothétique, c'est un **faux positif reproduit**. Un texte
+français neutre, majoritairement OOV, est poussé vers la classe minoritaire
+apprise (`spam`), car le modèle ne peut pas s'appuyer sur le sens des mots.
+Conséquences pour la conception de SpamGuard :
 
-**Limite de généralisation inter-langue** : si le SMS français ne contenait
-aucun de ces motifs structurels (par ex. « Bonjour, as-tu 5 min pour un café ? »
-mal interprété), le modèle pourrait être moins fiable, car les mots français
-eux-mêmes ne sont pas dans le vocabulaire TF-IDF. Pour améliorer la détection en
-français, il faudrait **réentraîner** le modèle sur un corpus bilingue ou
-français (ex. dataset UCI + collection FR de SMS spam).
+- le modèle reste un **filtre d'alerte**, pas un décideur autonome ;
+- il faut **réentraîner** sur un corpus bilingue/français, ou ajouter une
+  détection de langue + un seuil de confiance ajustable ;
+- le rappel élevé (0,913) se paie par des faux positifs : c'est cohérent avec
+  le choix produit de privilégier la détection des arnaques (Question 2).
+
+**Bilan honnête : 3 arnaques détectées sur 3, mais 1 faux positif sur 1 message
+légitime français.** Le modèle est donc utile en l'état pour une démonstration,
+mais pas déployable tel quel sur du trafic français réel.
+
+---
+
+## Note d'attribution (historique Git)
+
+Les commits Android antérieurs au 7 décembre 2026 contiennent un trailer
+`Co-Authored-By: Codebuff <noreply@codebuff.com>` ajouté automatiquement par
+l'assistant de codage utilisé pendant le développement. **L'auteur humain de
+tout le travail Android est Yasmine Habiba** (`elhabibi702@gmail.com`,
+GitHub `elhabibi30`). L'historique partagé n'a volontairement pas été réécrit
+(branches déjà publiées et PR ouvertes) ; aucun nouveau trailer de ce type
+n'est ajouté à partir de maintenant.
