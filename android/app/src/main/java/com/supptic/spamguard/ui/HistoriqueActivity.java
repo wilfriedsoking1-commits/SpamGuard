@@ -15,6 +15,7 @@ import com.supptic.spamguard.R;
 import com.supptic.spamguard.model.Analyse;
 import com.supptic.spamguard.viewmodel.AnalyseViewModel;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -65,7 +66,7 @@ public class HistoriqueActivity extends AppCompatActivity {
     }
 
     private void afficher(List<Analyse> analyses) {
-        List<Analyse> liste = (analyses != null) ? analyses : List.of();
+        List<Analyse> liste = (analyses != null) ? analyses : Collections.emptyList();
         adapter.submitList(liste);
 
         boolean vide = liste.isEmpty();
