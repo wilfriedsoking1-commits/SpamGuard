@@ -11,7 +11,11 @@
     <string name="btn_demo">SMS de démonstration</string>
     <string name="btn_historique">Historique</string>
     <string name="btn_modele">Modèle (métriques)</string>
+    <string name="btn_coller">Coller</string>
+    <string name="chip_arnaque">Exemple : arnaque</string>
+    <string name="chip_normal">Exemple : légitime</string>
     <string name="loading">Analyse en cours…</string>
+    <string name="action_reessayer">Réessayer</string>
 
     <!-- Résultats -->
     <string name="res_spam">Spam détecté</string>

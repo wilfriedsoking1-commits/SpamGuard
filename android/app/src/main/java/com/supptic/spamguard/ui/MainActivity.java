@@ -1,43 +1,60 @@
 package com.supptic.spamguard.ui;
 
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.google.android.material.chip.Chip;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.textfield.TextInputEditText;
 import com.supptic.spamguard.R;
 import com.supptic.spamguard.data.Resultat;
 import com.supptic.spamguard.model.ReponseAnalyse;
 import com.supptic.spamguard.viewmodel.AnalyseViewModel;
 
 /**
- * Écran d'analyse (Étape 4).
+ * Écran d'analyse (Étape 4, conforme Partie 3).
  *
- * <p>L'activité ne fait que de l'affichage : elle observe les
- * {@link Resultat} exposés par le {@link AnalyseViewModel} et délègue tout le
- * reste (validation, réseau, historique) au ViewModel existant.</p>
+ * <p>L'activité fait l'affichage : elle observe les {@link Resultat} exposés par
+ * le {@link AnalyseViewModel}. Elle ajoute :
+ * <ul>
+ *   <li>un {@link MaterialToolbar} avec le menu d'action (Historique / Modèle) ;</li>
+ *   <li>un bouton <b>Coller</b> via {@link ClipboardManager} ;</li>
+ *   <li>deux <b>chips-exemples</b> (arnaqué / légitime) ;</li>
+ *   <li>une {@link Snackbar} avec l'action « Réessayer » en cas d'erreur réseau ;</li>
+ *   <li>l'animation d'apparition de la carte de résultat (alpha + translationY
+ *       + défilement fluide).</li>
+ * </ul>
+ * Le compteur « n/1000 » est assuré côté XML par {@code app:counterEnabled}.
  */
 public class MainActivity extends AppCompatActivity {
 
-    /** SMS d'exemple, inséré par le bouton « SMS de démonstration ». */
-    private static final String SMS_DEMO =
+    /** SMS d'exemple « arnaque » (chip chipArnaque). */
+    private static final String SMS_ARNAGUE =
             "Félicitations ! Vous avez gagné 500 000 FCFA. Cliquez vite sur "
                     + "http://bit.ly/gain-rapide pour réclamer votre prix.";
 
+    /** SMS d'exemple légitime (chip chipNormal). */
+    private static final String SMS_NORMAL =
+            "Salut ! As-tu 5 minutes pour qu'on déjeune ensemble vers midi ?";
+
     private AnalyseViewModel viewModel;
 
-    private EditText edtSms;
+    private TextInputEditText edtSms;
     private Button btnAnalyser;
     private ProgressBar progressBar;
     private TextView txtChargement;
@@ -46,55 +63,79 @@ public class MainActivity extends AppCompatActivity {
     private TextView txtResult;
     private TextView txtScore;
     private TextView txtErreur;
+    private ScrollView scrollAnalyse;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_analyse);
 
-        edtSms = findViewById(R.id.edtSms);
-        btnAnalyser = findViewById(R.id.btnAnalyser);
-        Button btnDemo = findViewById(R.id.btnDemo);
-        Button btnHistorique = findViewById(R.id.btnHistorique);
-        progressBar = findViewById(R.id.progressBar);
+        edtSms       = findViewById(R.id.edtSms);
+        btnAnalyser  = findViewById(R.id.btnAnalyser);
+        progressBar  = findViewById(R.id.progressBar);
         txtChargement = findViewById(R.id.txtChargement);
         carteResultat = findViewById(R.id.carteResultat);
-        txtPastille = findViewById(R.id.txtPastille);
-        txtResult = findViewById(R.id.txtResult);
-        txtScore = findViewById(R.id.txtScore);
-        txtErreur = findViewById(R.id.txtErreur);
+        txtPastille  = findViewById(R.id.txtPastille);
+        txtResult    = findViewById(R.id.txtResult);
+        txtScore     = findViewById(R.id.txtScore);
+        txtErreur    = findViewById(R.id.txtErreur);
+        scrollAnalyse = findViewById(R.id.scrollAnalyse);
 
         viewModel = new ViewModelProvider(this).get(AnalyseViewModel.class);
         observerResultat();
 
+        // Barre d'action (Étape 4) : menu Historique / Modèle (Étape 6.5, point 3).
+        MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        setSupportActionBar(toolbar);
+        toolbar.setOnMenuItemClickListener(this::onToolbarMenuItemSelected);
+
+        // Bouton Analyser.
         btnAnalyser.setOnClickListener(v ->
                 viewModel.analyser(edtSms.getText().toString()));
 
-        btnDemo.setOnClickListener(v -> {
-            edtSms.setText(SMS_DEMO);
-            edtSms.setSelection(edtSms.getText().length());
-        });
+        // Bouton Coller (ClipboardManager) : insère le contenu du presse-papiers.
+        Chip btnColler = findViewById(R.id.btnColler);
+        btnColler.setOnClickListener(v -> collerDepuisPressePapiers());
 
-        btnHistorique.setOnClickListener(v ->
-                startActivity(new Intent(MainActivity.this, HistoriqueActivity.class)));
+        // 2 chips-exemples (Partie 3 §4).
+        Chip chipArnaque = findViewById(R.id.chipArnaque);
+        Chip chipNormal = findViewById(R.id.chipNormal);
+        chipArnaque.setOnClickListener(v -> chargerExemple(SMS_ARNAGUE));
+        chipNormal.setOnClickListener(v -> chargerExemple(SMS_NORMAL));
 
+        // Boutons d'accès Historique / Modèle (complément du menu d'action).
+        Button btnHistorique = findViewById(R.id.btnHistorique);
         Button btnModele = findViewById(R.id.btnModele);
+        btnHistorique.setOnClickListener(v ->
+                startActivity(new Intent(this, HistoriqueActivity.class)));
         btnModele.setOnClickListener(v ->
-                startActivity(new Intent(MainActivity.this, ModeleActivity.class)));
+                startActivity(new Intent(this, ModeleActivity.class)));
+    }
+
+    /** Charge un exemple dans la zone de saisie (chips / bouton démo). */
+    private void chargerExemple(String sms) {
+        edtSms.setText(sms);
+        edtSms.setSelection(edtSms.getText().length());
+    }
+
+    /** Insère le contenu du presse-papiers système dans la zone de saisie. */
+    private void collerDepuisPressePapiers() {
+        ClipboardManager cm =
+                (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm == null || cm.hasPrimaryClip()) {
+            CharSequence clip = cm.getPrimaryClip().getItemAt(0).getText();
+            if (clip != null) {
+                edtSms.setText(clip);
+                edtSms.setSelection(edtSms.getText().length());
+            }
+        }
     }
 
     /**
-     * Menu de la barre d'action (Étape 6.5) : accès rapide à Historique et Modèle.
-     * Le menu est défini dans res/menu/menu_main.xml et géré ici (point de fusion 6.5-3).
+     * Gestion du menu d'action de la {@link MaterialToolbar} (point de fusion 6.5-3) :
+     * {@code action_historique} puis {@code action_modele}.
      */
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.menu_main, menu);
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
+    private boolean onToolbarMenuItemSelected(MenuItem item) {
         int id = item.getItemId();
         if (id == R.id.action_historique) {
             startActivity(new Intent(this, HistoriqueActivity.class));
@@ -104,7 +145,7 @@ public class MainActivity extends AppCompatActivity {
             startActivity(new Intent(this, ModeleActivity.class));
             return true;
         }
-        return super.onOptionsItemSelected(item);
+        return false;
     }
 
     /** Affiche l'état courant : chargement, résultat ou erreur. */
@@ -149,7 +190,6 @@ public class MainActivity extends AppCompatActivity {
         }
 
         txtErreur.setVisibility(View.GONE);
-        carteResultat.setVisibility(View.VISIBLE);
 
         boolean spam = reponse.isSpam();
         int couleur = ContextCompat.getColor(this,
@@ -158,24 +198,43 @@ public class MainActivity extends AppCompatActivity {
         txtResult.setText(spam ? R.string.res_spam : R.string.res_ham);
         txtResult.setTextColor(couleur);
 
-        // La pastille ronde affiche la confiance dans la classe prédite :
-        // probabilité de spam pour un spam, 1 - probabilité de spam pour un ham.
-        // (Afficher brutement la probabilité de spam donnerait « 3 % » sur un ham,
-        // ce qui laissait croire à une détection peu sûre.)
         int probabiliteSpam = reponse.getConfiance();
         int confiance = spam ? probabiliteSpam : 100 - probabiliteSpam;
         txtPastille.setText(getString(R.string.res_pourcentage_format, confiance));
         Drawable fond = txtPastille.getBackground();
         if (fond != null) {
-            // mutate() : sinon la teinte s'appliquerait à toutes les vues
-            // qui partagent ce drawable.
             fond.mutate().setTint(couleur);
         }
 
         String label = reponse.getLabel() == null ? "—" : reponse.getLabel();
-        // Le pourcentage n'apparaît qu'une fois : dans la pastille (confiance de
-        // la classe prédite). Ici on explicite la probabilité de spam renvoyée brute.
         txtScore.setText(getString(R.string.res_score_format, probabiliteSpam, label));
+
+        // Animation d'apparition de la carte : alpha 0→1, translationY 48→0 (350 ms),
+        // puis défilement fluide vers la carte (Partie 3 §4).
+        animerCarteResultat();
+    }
+
+    /**
+     * Anime l'apparition de la carte de résultat puis fait défiler l'écran
+     * pour la rendre visible (comportement « reveal » de la Partie 3).
+     */
+    private void animerCarteResultat() {
+        carteResultat.setVisibility(View.VISIBLE);
+
+        carteResultat.setAlpha(0f);
+        carteResultat.setTranslationY(48f);
+        carteResultat.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(350L)
+                .setListener(null)
+                .start();
+
+        // Défilement fluide vers la carte.
+        if (scrollAnalyse != null) {
+            int offset = carteResultat.getTop() - scrollAnalyse.getPaddingTop();
+            scrollAnalyse.smoothScrollBy(0, Math.max(0, offset));
+        }
     }
 
     private void afficherErreur(String message) {
@@ -184,10 +243,25 @@ public class MainActivity extends AppCompatActivity {
         carteResultat.setVisibility(View.GONE);
         btnAnalyser.setEnabled(true);
 
-        txtErreur.setText(message == null || message.isEmpty()
+        String texteErreur = message == null || message.isEmpty()
                 ? getString(R.string.erreur_generique)
-                : message);
+                : message;
+        txtErreur.setText(texteErreur);
         txtErreur.setVisibility(View.VISIBLE);
+
+        // Snackbar avec l'action « Réessayer » (relance la dernière analyse).
+        // Ancré sur la vue racine (la carte de résultat est masquée en erreur).
+        Snackbar snackbar = Snackbar.make(
+                findViewById(R.id.toolbar),
+                texteErreur,
+                Snackbar.LENGTH_LONG);
+        snackbar.setAction(R.string.action_reessayer, v -> {
+            String sms = edtSms.getText().toString();
+            if (!sms.isEmpty()) {
+                viewModel.analyser(sms);
+            }
+        });
+        snackbar.show();
     }
 
     private void afficherVide() {

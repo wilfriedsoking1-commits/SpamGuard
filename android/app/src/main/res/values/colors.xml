@@ -1,20 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Couleurs de marque -->
-    <color name="brand_primary">#1565C0</color>
-    <color name="brand_primary_dark">#0D47A1</color>
+    <!--
+        Palette exacte du TD (Partie 3, Étape 4) — couleurs nommées.
+        Les anciens noms (brand_primary, spam_red, ham_green…) sont conservés
+        et pointés sur les valeurs du TD pour ne pas casser les références
+        existantes dans les layouts.
+    -->
 
-    <!-- Couleurs de résultat -->
-    <color name="spam_red">#C62828</color>
-    <color name="ham_green">#2E7D32</color>
+    <!-- Palette TD -->
+    <color name="primary">#1E3A8A</color>
+    <color name="primary_light">#3B82F6</color>
+    <color name="primary_container">#DBEAFE</color>
+    <color name="safe">#16A34A</color>
+    <color name="safe_container">#DCFCE7</color>
+    <color name="danger">#DC2626</color>
+    <color name="danger_container">#FEE2E2</color>
+    <color name="background">#F1F5F9</color>
+    <color name="surface_td">#FFFFFF</color>
+    <color name="outline">#E2E8F0</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
 
-    <!-- Surfaces et textes -->
-    <color name="surface">#FAFAFA</color>
+    <!-- Noms legacy, alignés sur les valeurs du TD (compat) -->
+    <color name="brand_primary">#1E3A8A</color>
+    <color name="brand_primary_dark">#1E3A8A</color>
+    <color name="spam_red">#DC2626</color>
+    <color name="ham_green">#16A34A</color>
+    <color name="surface">#FFFFFF</color>
     <color name="white">#FFFFFF</color>
-    <color name="text_primary">#212121</color>
-    <color name="text_secondary">#616161</color>
     <color name="text_on_primary">#FFFFFF</color>
-    <color name="border">#E0E0E0</color>
+    <color name="border">#E2E8F0</color>
 
 </resources>
