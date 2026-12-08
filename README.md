@@ -6,8 +6,8 @@ TF-IDF entraîné en Python (Naive Bayes / Régression logistique), exposé par 
 
 > **Contexte :** SUP'PTIC — Licence 3 IR-RC · Cours *Développement des Services et Applications Mobiles*
 > **Binôme :**
-> - **Développeur A (Lead / Init)** — Keumeka Soking Wilfried Gullit (`wilfriedsoking1-commits`)
-> - **Développeur B (Binôme)** — Habiba Mechoup Yasmine
+> - **KEUMEKA SOKING Wilfried (étudiant A)** — `wilfriedsoking1-commits`
+> - **Yassmine Habiba (étudiant B)** — `elhabibi30`
 
 ---
 
@@ -18,6 +18,10 @@ classifieur d'apprentissage automatique appliqué au jeu de données UCI
 *SMS Spam Collection* (5 574 SMS : **4 827 ham** — 86,6 % — et **747 spam** — 13,4 %).
 Le classifieur est exposé sous forme de service HTTP pour être consommé par
 l'application mobile, qui affiche le résultat et conserve un historique local.
+
+> **Source du jeu de données :** Almeida, T. & Hidalgo, J. (2011). *SMS Spam
+> Collection*. UCI Machine Learning Repository. `https://doi.org/10.24432/C5CC84`
+> — licence **CC BY 4.0**. Dataset versionné dans `ml/data/SMSSpamCollection`.
 
 ### Architecture 3 tiers
 
@@ -245,14 +249,22 @@ cd android
 Après réconciliation ML : `cp ml/modele/metrics.json android/app/src/main/assets/metrics.json`,
 puis rebuild. Ne jamais saisir de valeurs à la main.
 
-### 8.6 Captures finales (Étape 7)
+## 9. Captures (Étape 7)
 
-Les 4 captures attendues (noms conformes au TD) :
-- `captures/spam.png` — écran Analyse, SMS spam détecté
-- `captures/fiable.png` — écran Analyse, SMS légitime (ham)
-- `captures/historique.png` — écran Historique (≥ 2 analyses)
-- `captures/modele.png` — écran Modèle (métriques du modèle entraîné)
+Captures prises sur l'application Android connectée à l'API réelle :
 
-Elles doivent être
-prises sur l'émulateur et commitées sur une branche dédiée, jamais directement sur
-`develop`.
+**Écran Analyse — SMS spam détecté**
+
+![](captures/spam.png)
+
+**Écran Analyse — SMS légitime (fiable / ham)**
+
+![](captures/fiable.png)
+
+**Écran Historique (plusieurs analyses persistées)**
+
+![](captures/historique.png)
+
+**Écran Modèle (métriques du modèle entraîné)**
+
+![](captures/modele.png)
