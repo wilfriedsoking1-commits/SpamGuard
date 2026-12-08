@@ -64,7 +64,9 @@ redémarrage, `AnalyseRepository` re-crée une instance avec une liste vide →
 
 ### Pour le conserver durablement
 
-Le TP cite trois solutions :
+C'est exactement le problème traité dans le TP **« Carnet de Personnes »** : une
+liste simplement gardée en mémoire est perdue à la fermeture, il faut donc la
+**persister sur le stockage du téléphone**. Ce TP compare trois solutions :
 
 | Technologie | Principe | Avantages | Inconvénients |
 |---|---|---|---|
