@@ -2,19 +2,24 @@
 <resources>
 
     <!--
-        Thème Material 3 (Material Components for Android).
-        « Light » est choisi volontairement : les écrans utilisent des couleurs
-        claires écrites en dur, donc on ne suit pas le mode sombre du téléphone
-        pour éviter un texte illisible.
+        Thème Material 3 « NoActionBar » : la barre d'action est remplacée par
+        un MaterialToolbar (@+id/toolbar) dans chaque écran, avec le menu
+        d'action (action_historique / action_modele) géré par
+        toolbar.setOnMenuItemClickListener (Étape 4, conforme Partie 3).
+        Palette : couleurs du TD (values/colors.xml).
     -->
-    <style name="Theme.Samguard" parent="Theme.Material3.Light">
-        <item name="colorPrimary">@color/brand_primary</item>
-        <item name="colorPrimaryDark">@color/brand_primary_dark</item>
+    <style name="Theme.Samguard" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorPrimaryContainer">@color/primary_container</item>
         <item name="colorOnPrimary">@color/text_on_primary</item>
-        <item name="colorSecondary">@color/brand_primary</item>
-        <item name="colorSurface">@color/surface</item>
-        <item name="android:statusBarColor">@color/brand_primary_dark</item>
-        <item name="android:windowBackground">@color/surface</item>
+        <item name="colorOnPrimaryContainer">@color/primary</item>
+        <item name="colorSecondary">@color/primary</item>
+        <item name="colorSurface">@color/surface_td</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="android:statusBarColor">@color/primary</item>
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
     </style>
 
 </resources>
