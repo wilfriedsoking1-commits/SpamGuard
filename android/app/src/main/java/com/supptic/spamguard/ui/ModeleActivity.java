@@ -141,22 +141,30 @@ public class ModeleActivity extends AppCompatActivity {
         txtDonnees.setText(getString(R.string.modele_donnees_format,
                 infos.getNbEntrainement(), infos.getNbTest()));
 
+        // Les tuiles ont été masquées par masquerContenu() pendant le chargement :
+        // il faut les réafficher, sinon la grille 2x2 reste invisible (GONE).
+        for (View t : new View[]{tuileExactitude, tuilePrecision, tuileRappel, tuileF1}) {
+            if (t != null) {
+                t.setVisibility(View.VISIBLE);
+            }
+        }
+
         // Grille 2×2 : remplir chaque tuile (valeur + libellé + aide + barre).
         remplirTuile(tuileExactitude, getString(R.string.modele_exactitude_format,
-                pourcentage(infos.getExactitude())), "Exactitude",
-                "Proportion de SMS classés correctement (toutes classes).",
+                pourcentage(infos.getExactitude())), getString(R.string.modele_libelle_exactitude),
+                getString(R.string.modele_aide_exactitude),
                 infos.getExactitude());
         remplirTuile(tuilePrecision, getString(R.string.modele_precision_format,
-                pourcentage(infos.getPrecisionSpam())), "Précision spam",
-                "Partie des spams signalés qui sont réellement des spams.",
+                pourcentage(infos.getPrecisionSpam())), getString(R.string.modele_libelle_precision),
+                getString(R.string.modele_aide_precision),
                 infos.getPrecisionSpam());
         remplirTuile(tuileRappel, getString(R.string.modele_rappel_format,
-                pourcentage(infos.getRappelSpam())), "Rappel spam",
-                "Partie des spams réellement capturés par le modèle.",
+                pourcentage(infos.getRappelSpam())), getString(R.string.modele_libelle_rappel),
+                getString(R.string.modele_aide_rappel),
                 infos.getRappelSpam());
         remplirTuile(tuileF1, getString(R.string.modele_f1_format,
-                pourcentage(infos.getF1Spam())), "F1 spam",
-                "Moyenne harmonique précision et rappel (classe spam).",
+                pourcentage(infos.getF1Spam())), getString(R.string.modele_libelle_f1),
+                getString(R.string.modele_aide_f1),
                 infos.getF1Spam());
     }
 

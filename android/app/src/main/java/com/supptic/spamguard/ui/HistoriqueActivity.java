@@ -1,8 +1,6 @@
 package com.supptic.spamguard.ui;
 
 import android.os.Bundle;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
 
@@ -11,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.appbar.MaterialToolbar;
 import com.supptic.spamguard.R;
 import com.supptic.spamguard.model.Analyse;
 import com.supptic.spamguard.viewmodel.AnalyseViewModel;
@@ -48,21 +47,18 @@ public class HistoriqueActivity extends AppCompatActivity {
         viewModel.getHistorique().observe(this, this::afficher);
 
         findViewById(R.id.btnRetour).setOnClickListener(v -> finish());
-    }
 
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.menu_historique, menu);
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == R.id.action_vider) {
-            viewModel.viderHistorique();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
+        // La barre d'actions « Vider » est portée par la MaterialToolbar :
+        // le thème de l'application est en NoActionBar, onCreateOptionsMenu
+        // n'est jamais appelé et le menu serait inaccessible.
+        MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        toolbar.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == R.id.action_vider) {
+                viewModel.viderHistorique();
+                return true;
+            }
+            return false;
+        });
     }
 
     private void afficher(List<Analyse> analyses) {

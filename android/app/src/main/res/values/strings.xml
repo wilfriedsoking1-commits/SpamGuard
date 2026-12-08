@@ -49,4 +49,14 @@
     <string name="menu_historique">Historique</string>
     <string name="menu_modele">Modèle</string>
 
+    <!-- Libellés et aides des tuiles de métriques (écran Modèle) -->
+    <string name="modele_libelle_exactitude">Exactitude</string>
+    <string name="modele_libelle_precision">Précision spam</string>
+    <string name="modele_libelle_rappel">Rappel spam</string>
+    <string name="modele_libelle_f1">F1 spam</string>
+    <string name="modele_aide_exactitude">Proportion de SMS classés correctement (toutes classes).</string>
+    <string name="modele_aide_precision">Partie des spams signalés qui sont réellement des spams.</string>
+    <string name="modele_aide_rappel">Partie des spams réellement capturés par le modèle.</string>
+    <string name="modele_aide_f1">Moyenne harmonique précision et rappel (classe spam).</string>
+
 </resources>

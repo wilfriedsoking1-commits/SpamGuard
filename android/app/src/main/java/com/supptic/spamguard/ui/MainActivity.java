@@ -1,5 +1,6 @@
 package com.supptic.spamguard.ui;
 
+import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
@@ -85,8 +86,10 @@ public class MainActivity extends AppCompatActivity {
         observerResultat();
 
         // Barre d'action (Étape 4) : menu Historique / Modèle (Étape 6.5, point 3).
+        // Pas de setSupportActionBar() : le thème est NoActionBar et le menu est
+        // porté directement par la MaterialToolbar (app:menu) ; déléguer à
+        // AppCompat viderait ce menu XML.
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
         toolbar.setOnMenuItemClickListener(this::onToolbarMenuItemSelected);
 
         // Bouton Analyser.
@@ -122,12 +125,17 @@ public class MainActivity extends AppCompatActivity {
     private void collerDepuisPressePapiers() {
         ClipboardManager cm =
                 (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm == null || cm.hasPrimaryClip()) {
-            CharSequence clip = cm.getPrimaryClip().getItemAt(0).getText();
-            if (clip != null) {
-                edtSms.setText(clip);
-                edtSms.setSelection(edtSms.getText().length());
-            }
+        if (cm == null || !cm.hasPrimaryClip()) {
+            return;
+        }
+        ClipData clip = cm.getPrimaryClip();
+        if (clip == null || clip.getItemCount() == 0) {
+            return;
+        }
+        CharSequence texte = clip.getItemAt(0).getText();
+        if (texte != null) {
+            edtSms.setText(texte);
+            edtSms.setSelection(edtSms.getText() == null ? 0 : edtSms.getText().length());
         }
     }
 
