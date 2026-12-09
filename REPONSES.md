@@ -16,6 +16,32 @@
 > **Binôme (parties 1 à 7 uniquement) :** KEUMEKA SOKING Wilfried (Dév A) · Yassmine Habiba (Dév B)
 > **Cours :** Développement des Services et Applications Mobiles — SUP'PTIC, Licence 3 ITT-IR
 
+> **COMPLÉMENT D'IDENTIFICATION — CONTRIBUTION DE YASSMINE HABIBA** `[Yassmine Habiba]`
+>
+> Ce bloc a été ajouté par **Yassmine Habiba** pour distinguer sa contribution
+> de celle de Wilfried Soking. Il **ne modifie aucune** réponse, section ou
+> tableau existant, notamment ceux attribués à Wilfried Soking.
+
+### Auteure / contribution individuelle (Partie Finale & captures réelles) — Yassmine Habiba `[Yassmine Habiba]`
+
+- **Auteure** : Yassmine Habiba `<elhabibi702@gmail.com>`
+- **Branche** : `feature/api-hebergee`
+- **Commit** : `f55be53` — `docs(captures): ajoute les 2 captures reelles de la sonde serveur` (les 2 PNG sont dans `captures/api-hebergee/`)
+- **Captures réelles** sur téléphone **HUAWEI MGA-LX3** (Android 10, 720×1604) :
+  - `captures/api-hebergee/serveur_en_ligne.png` — chip vert, `GET /api/sante` → `statut = ok` ;
+  - `captures/api-hebergee/serveur_hors_ligne.png` — chip rouge en mode avion.
+- **Outillage de capture** : `tools/capture_api_hebergee.py` (commit `9edcbdd`).
+- **PR de suivi** : **#6** `feature/api-hebergee → develop` —
+  <https://github.com/wilfriedsoking1-commits/SpamGuard/pull/6>
+
+### Contribution binôme / travail précédent de Wilfried Soking — conservé intact `[Yassmine Habiba]`
+
+- **Auteur** : KEUMEKA SOKING Wilfried `<wilfriedsoking1@gmail.com>`
+- **Commits** : `7215f0b` (API hébergée HTTPS, pastille serveur, bonus) et
+  `65e97a8` (captures `captures/serveur_*.png`).
+- Les réponses, tableaux et sections attribués à Wilfried Soking ci-dessous sont
+  **inchangés**.
+
 ---
 
 ## Question 1 (Étape 1.4) — Exactitude d'un modèle « toujours ham »
