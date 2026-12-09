@@ -345,13 +345,21 @@ défaut bloque la connexion et lève l'erreur CLEARTEXT de la Partie D.3.
 
 ### Captures sur téléphone réel (sonde `chipServeur`)
 
-Deux captures complètent la Partie Finale, à placer dans
+Deux captures complètent la Partie Finale, disponibles dans
 `captures/api-hebergee/` :
 
-| Fichier attendu | État à montrer |
+| Fichier | État à montrer |
 | --- | --- |
-| `serveur_en_ligne.png` | chip **vert** « Serveur en ligne » (`GET /api/sante` → `statut = ok`) |
-| `serveur_hors_ligne.png` | chip **rouge** « Serveur hors ligne » en mode avion |
+| `captures/api-hebergee/serveur_en_ligne.png` | chip **vert** « Serveur en ligne » (`GET /api/sante` → `statut = ok`) |
+| `captures/api-hebergee/serveur_hors_ligne.png` | chip **rouge** « Serveur hors ligne » en mode avion |
+
+![Serveur en ligne — GET /api/sante](captures/api-hebergee/serveur_en_ligne.png)
+
+*Sonde en ligne : chip verte « Serveur en ligne » après `GET /api/sante`.*
+
+![Serveur hors ligne — Mode avion](captures/api-hebergee/serveur_hors_ligne.png)
+
+*Mode avion : chip rouge « Serveur hors ligne ».*
 
 Le script `tools/capture_api_hebergee.py` installe l'APK, vérifie que SpamGuard
 a le focus, capture l'état en ligne, active le mode avion, capture l'état hors
