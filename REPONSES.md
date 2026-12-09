@@ -1,6 +1,19 @@
 # SpamGuard — Réponses aux questions du cours
 
-> **Binôme :** KEUMEKA SOKING Wilfried (Dév A) · Yassmine Habiba (Dév B)
+> **AUTEUR DE LA PARTIE FINALE (TRAVAIL INDIVIDUEL) :** **KEUMEKA SOKING
+> Wilfried** (`Wilfried Soking <wilfriedsoking1@gmail.com>`)
+>
+> **STATUT :** Partie Finale réalisée **individuellement (sans binôme)** sur la
+> branche `feature/api-hebergee`.
+>
+> **NOTE POUR L'ÉVALUATION :** les parties précédentes du TP ont pu être
+> réalisées en binôme avec Yassmine Habiba, mais **l'intégralité de la Partie
+> Finale** — intégration de `https://spamguard.sikapal.org/`, pastille d'état
+> `/api/sante`, gestion détaillée des erreurs réseau, bonus (chronométrage et
+> bascule serveur), captures prises sur téléphone réel et réponses de cette
+> partie — est **l'œuvre individuelle de KEUMEKA SOKING Wilfried**.
+
+> **Binôme (parties 1 à 7 uniquement) :** KEUMEKA SOKING Wilfried (Dév A) · Yassmine Habiba (Dév B)
 > **Cours :** Développement des Services et Applications Mobiles — SUP'PTIC, Licence 3 ITT-IR
 
 ---
@@ -147,12 +160,12 @@ trailer de ce type n'est ajouté à partir de maintenant.
 
 ---
 
-## Partie Finale — API Hébergée (Individuel — KEUMEKA SOKING Wilfried)
+## Partie Finale — Travail individuel de KEUMEKA SOKING Wilfried
 
-> **Travail strictement individuel.** Cette partie finale (API hébergée en
-> production sur `https://spamguard.sikapal.org/`) est réalisée seule par
-> **KEUMEKA SOKING Wilfried** (`Wilfried Soking <wilfriedsoking1@gmail.com>`).
-> Le binôme n'intervient pas sur cette partie.
+> **API hébergée en production :** `https://spamguard.sikapal.org/`.
+> Cette partie finale est réalisée **seule** par **KEUMEKA SOKING Wilfried**
+> (`Wilfried Soking <wilfriedsoking1@gmail.com>`), branche
+> `feature/api-hebergee`. Le binôme n'intervient pas sur cette partie.
 
 ### Partie A — Interrogation réelle du serveur (9 décembre 2026)
 
