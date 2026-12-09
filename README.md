@@ -342,3 +342,21 @@ Aucune exception « cleartext » n'est nécessaire — le fichier et l'attribut
 permission `INTERNET` restant indispensable. Corollaire volontairement assumé :
 si l'on rebascule en mode local `http://10.0.2.2:8000/`, la politique par
 défaut bloque la connexion et lève l'erreur CLEARTEXT de la Partie D.3.
+
+### Captures sur téléphone réel (sonde `chipServeur`)
+
+Deux captures complètent la Partie Finale, à placer dans
+`captures/api-hebergee/` :
+
+| Fichier attendu | État à montrer |
+| --- | --- |
+| `serveur_en_ligne.png` | chip **vert** « Serveur en ligne » (`GET /api/sante` → `statut = ok`) |
+| `serveur_hors_ligne.png` | chip **rouge** « Serveur hors ligne » en mode avion |
+
+Le script `tools/capture_api_hebergee.py` installe l'APK, vérifie que SpamGuard
+a le focus, capture l'état en ligne, active le mode avion, capture l'état hors
+ligne, puis rétablit le réseau. Il s'exécute depuis la racine du dépôt :
+
+```bash
+python tools/capture_api_hebergee.py
+```
