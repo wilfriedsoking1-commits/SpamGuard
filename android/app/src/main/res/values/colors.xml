@@ -22,6 +22,9 @@
     <color name="text_primary">#0F172A</color>
     <color name="text_secondary">#64748B</color>
 
+    <!-- Fond de la pastille serveur au repos (Partie C) -->
+    <color name="on_primary_20">#33FFFFFF</color>
+
     <!-- Noms legacy, alignés sur les valeurs du TD (compat) -->
     <color name="brand_primary">#1E3A8A</color>
     <color name="brand_primary_dark">#1E3A8A</color>

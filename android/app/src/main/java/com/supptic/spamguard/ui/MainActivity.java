@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
@@ -23,8 +24,11 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
 import com.supptic.spamguard.R;
+import com.supptic.spamguard.data.AnalyseRepository;
 import com.supptic.spamguard.data.Resultat;
+import com.supptic.spamguard.model.EtatServeur;
 import com.supptic.spamguard.model.ReponseAnalyse;
+import com.supptic.spamguard.network.RetrofitClient;
 import com.supptic.spamguard.viewmodel.AnalyseViewModel;
 
 /**
@@ -64,7 +68,12 @@ public class MainActivity extends AppCompatActivity {
     private TextView txtResult;
     private TextView txtScore;
     private TextView txtErreur;
+    private TextView tvTempsReponse;
+    private Chip chipServeur;
     private ScrollView scrollAnalyse;
+
+    /** Début (elapsedRealtime) de la dernière analyse — chronométrage Bonus 1. */
+    private long debutAnalyseMs = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -80,6 +89,8 @@ public class MainActivity extends AppCompatActivity {
         txtResult    = findViewById(R.id.txtResult);
         txtScore     = findViewById(R.id.txtScore);
         txtErreur    = findViewById(R.id.txtErreur);
+        tvTempsReponse = findViewById(R.id.tvTempsReponse);
+        chipServeur  = findViewById(R.id.chipServeur);
         scrollAnalyse = findViewById(R.id.scrollAnalyse);
 
         viewModel = new ViewModelProvider(this).get(AnalyseViewModel.class);
@@ -91,10 +102,15 @@ public class MainActivity extends AppCompatActivity {
         // AppCompat viderait ce menu XML.
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setOnMenuItemClickListener(this::onToolbarMenuItemSelected);
+        majTitreActionServeur();
 
         // Bouton Analyser.
         btnAnalyser.setOnClickListener(v ->
-                viewModel.analyser(edtSms.getText().toString()));
+                lancerAnalyse(edtSms.getText().toString()));
+
+        // Pastille d'état du serveur (Partie C) : clic = nouvelle vérification.
+        chipServeur.setOnClickListener(v -> viewModel.verifierServeur());
+        observerEtatServeur();
 
         // Bouton Coller (ClipboardManager) : insère le contenu du presse-papiers.
         Chip btnColler = findViewById(R.id.btnColler);
@@ -113,6 +129,82 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(new Intent(this, HistoriqueActivity.class)));
         btnModele.setOnClickListener(v ->
                 startActivity(new Intent(this, ModeleActivity.class)));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        majTitreActionServeur();
+        viewModel.verifierServeur();
+    }
+
+    /** Lance une analyse en démarrant le chronomètre (Bonus 1). */
+    private void lancerAnalyse(String texte) {
+        debutAnalyseMs = SystemClock.elapsedRealtime();
+        viewModel.analyser(texte);
+    }
+
+    /** Affiche l'état du serveur dans la pastille (Partie C). */
+    private void observerEtatServeur() {
+        viewModel.getEtatServeur().observe(this, etat -> {
+            if (etat == null) {
+                return;
+            }
+            switch (etat.getEtat()) {
+                case CHARGEMENT:
+                    afficherChipServeur(R.string.chip_verification,
+                            R.color.on_primary_20, R.color.primary);
+                    break;
+                case SUCCES:
+                    EtatServeur donnees = etat.getDonnees();
+                    if (donnees != null && "ok".equalsIgnoreCase(donnees.getStatut())) {
+                        afficherChipServeur(R.string.chip_serveur_en_ligne,
+                                R.color.safe, R.color.text_on_primary);
+                    } else {
+                        afficherChipServeur(R.string.chip_serveur_hors_ligne,
+                                R.color.danger, R.color.text_on_primary);
+                    }
+                    break;
+                case ERREUR:
+                default:
+                    afficherChipServeur(R.string.chip_serveur_hors_ligne,
+                            R.color.danger, R.color.text_on_primary);
+                    break;
+            }
+        });
+    }
+
+    private void afficherChipServeur(int texte, int couleurFond, int couleurTexte) {
+        chipServeur.setText(texte);
+        chipServeur.setChipBackgroundColorResource(couleurFond);
+        chipServeur.setTextColor(ContextCompat.getColor(this, couleurTexte));
+    }
+
+    /**
+     * Bascule serveur hébergé ↔ local (Bonus 2) : mémorise le choix,
+     * reconstruit Retrofit, confirme visuellement et relance la vérification.
+     */
+    private void basculerServeur() {
+        boolean modeLocal = !RetrofitClient.isModeLocal(this);
+        RetrofitClient.setModeLocal(this, modeLocal);
+        AnalyseRepository.getInstance().rafraichirApi();
+
+        Snackbar.make(findViewById(R.id.toolbar),
+                modeLocal ? R.string.snack_mode_local : R.string.snack_mode_heberge,
+                Snackbar.LENGTH_LONG).show();
+
+        majTitreActionServeur();
+        viewModel.verifierServeur();
+    }
+
+    /** Le libellé du menu indique le serveur vers lequel on bascule. */
+    private void majTitreActionServeur() {
+        MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        MenuItem action = toolbar.getMenu().findItem(R.id.action_serveur);
+        if (action != null) {
+            action.setTitle(RetrofitClient.isModeLocal(this)
+                    ? R.string.menu_serveur_local : R.string.menu_serveur_heberge);
+        }
     }
 
     /** Charge un exemple dans la zone de saisie (chips / bouton démo). */
@@ -153,6 +245,10 @@ public class MainActivity extends AppCompatActivity {
             startActivity(new Intent(this, ModeleActivity.class));
             return true;
         }
+        if (id == R.id.action_serveur) {
+            basculerServeur();
+            return true;
+        }
         return false;
     }
 
@@ -184,6 +280,7 @@ public class MainActivity extends AppCompatActivity {
         txtChargement.setVisibility(View.VISIBLE);
         carteResultat.setVisibility(View.GONE);
         txtErreur.setVisibility(View.GONE);
+        tvTempsReponse.setVisibility(View.GONE);
         btnAnalyser.setEnabled(false);
     }
 
@@ -217,6 +314,14 @@ public class MainActivity extends AppCompatActivity {
         String label = reponse.getLabel() == null ? "—" : reponse.getLabel();
         txtScore.setText(getString(R.string.res_score_format, probabiliteSpam, label));
 
+        // Chronométrage de l'appel /api/analyser (Bonus 1).
+        if (debutAnalyseMs > 0) {
+            long dureeMs = SystemClock.elapsedRealtime() - debutAnalyseMs;
+            debutAnalyseMs = 0;
+            tvTempsReponse.setText(getString(R.string.temps_reponse_format, dureeMs));
+            tvTempsReponse.setVisibility(View.VISIBLE);
+        }
+
         // Animation d'apparition de la carte : alpha 0→1, translationY 48→0 (350 ms),
         // puis défilement fluide vers la carte (Partie 3 §4).
         animerCarteResultat();
@@ -249,6 +354,8 @@ public class MainActivity extends AppCompatActivity {
         progressBar.setVisibility(View.GONE);
         txtChargement.setVisibility(View.GONE);
         carteResultat.setVisibility(View.GONE);
+        tvTempsReponse.setVisibility(View.GONE);
+        debutAnalyseMs = 0;
         btnAnalyser.setEnabled(true);
 
         String texteErreur = message == null || message.isEmpty()
@@ -266,7 +373,7 @@ public class MainActivity extends AppCompatActivity {
         snackbar.setAction(R.string.action_reessayer, v -> {
             String sms = edtSms.getText().toString();
             if (!sms.isEmpty()) {
-                viewModel.analyser(sms);
+                lancerAnalyse(sms);
             }
         });
         snackbar.show();
@@ -277,6 +384,7 @@ public class MainActivity extends AppCompatActivity {
         txtChargement.setVisibility(View.GONE);
         carteResultat.setVisibility(View.GONE);
         txtErreur.setVisibility(View.GONE);
+        tvTempsReponse.setVisibility(View.GONE);
         btnAnalyser.setEnabled(true);
     }
 }

@@ -49,6 +49,16 @@
     <string name="menu_historique">Historique</string>
     <string name="menu_modele">Modèle</string>
 
+    <!-- Partie Finale : pastille serveur, chrono et bascule (Bonus 1 & 2) -->
+    <string name="chip_verification">Vérification…</string>
+    <string name="chip_serveur_en_ligne">Serveur en ligne</string>
+    <string name="chip_serveur_hors_ligne">Serveur hors ligne</string>
+    <string name="temps_reponse_format">Réponse en %1$d ms</string>
+    <string name="menu_serveur_heberge">Basculer sur le serveur local</string>
+    <string name="menu_serveur_local">Basculer sur le serveur hébergé</string>
+    <string name="snack_mode_local">Serveur local activé : http://10.0.2.2:8000/</string>
+    <string name="snack_mode_heberge">Serveur hébergé activé : https://spamguard.sikapal.org/</string>
+
     <!-- Libellés et aides des tuiles de métriques (écran Modèle) -->
     <string name="modele_libelle_exactitude">Exactitude</string>
     <string name="modele_libelle_precision">Précision spam</string>
