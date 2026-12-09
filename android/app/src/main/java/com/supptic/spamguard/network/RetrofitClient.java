@@ -1,11 +1,9 @@
 package com.supptic.spamguard.network;
 
-import android.os.Build;
-import android.os.Looper;
-import android.os.Process;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.util.Log;
 
-import java.lang.reflect.Method;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
@@ -15,12 +13,16 @@ import retrofit2.converter.gson.GsonConverterFactory;
 /**
  * Point d'accès unique à Retrofit (singleton).
  *
- * <p>Adapte l'URL de l'API selon l'environnement :</p>
+ * <p>Deux serveurs sont disponibles :</p>
  * <ul>
- *   <li><b>Émulateur</b> : {@code http://10.0.2.2:8000/} (adresse hôte vue depuis l'AVD)</li>
- *   <li><b>Téléphone réel</b> : {@code http://127.0.0.1:8000/} (avec {@code adb reverse tcp:8000 tcp:8000})</li>
+ *   <li><b>Hébergé</b> (défaut) : {@code https://spamguard.sikapal.org/} ;</li>
+ *   <li><b>Local</b> : {@code http://10.0.2.2:8000/} (API FastAPI lancée sur le PC,
+ *       vue depuis l'émulateur).</li>
  * </ul>
- * <p>Timeout : 10 s (conforme au TD Partie 3).</p>
+ *
+ * <p>Le choix est mémorisé dans les {@link SharedPreferences} et basculable à
+ * chaud (Bonus 2) via {@link #setModeLocal(Context, boolean)} : l'instance
+ * Retrofit est alors reconstruite. Timeout : 10 s (conforme au TD Partie 3).</p>
  */
 public final class RetrofitClient {
 
@@ -29,15 +31,16 @@ public final class RetrofitClient {
     /** Timeout exigé par le TD : 10 s. */
     private static final int TIMEOUT_SECONDS = 10;
 
-    /** URL pour l'émulateur (10.0.2.2 = l'IP du PC vue par l'AVD). */
-    private static final String URL_EMULATEUR = "http://10.0.2.2:8000/";
+    /** Serveur de production (HTTPS). Le « / » final est OBLIGATOIRE. */
+    public static final String URL_HEBERGEE = "https://spamguard.sikapal.org/";
 
-    /** URL pour un téléphone réel (nécessite `adb reverse tcp:8000 tcp:8000`). */
-    private static final String URL_TELEPHONE = "http://127.0.0.1:8000/";
+    /** Serveur local sur le PC, vu depuis l'émulateur. */
+    public static final String URL_LOCALE = "http://10.0.2.2:8000/";
 
-    /** URL courante (résolue une fois par {@link #getBaseUrl()}). Exposé pour les messages d'erreur. */
-    public static final String BASE_URL = URL_EMULATEUR; // valeur par défaut (l'URL effective est dans getBaseUrl())
+    private static final String PREFS = "spamguard_preferences";
+    private static final String CLE_MODE_LOCAL = "mode_serveur_local";
 
+    private static volatile String baseUrl = URL_HEBERGEE;
     private static volatile Retrofit retrofit = null;
     private static volatile ApiService apiService = null;
 
@@ -45,42 +48,60 @@ public final class RetrofitClient {
         // Classe utilitaire : pas d'instanciation.
     }
 
+    /** Vrai si l'application pointe vers le serveur local (défaut : hébergé). */
+    public static boolean isModeLocal(Context contexte) {
+        return prefs(contexte).getBoolean(CLE_MODE_LOCAL, false);
+    }
+
     /**
-     * Détermine l'URL à utiliser selon qu'on tourne sur émulateur ou téléphone réel.
-     * L'émulateur a le property {@code ro.kernel.qemu} == "1".
+     * Bascule entre serveur hébergé et serveur local (Bonus 2), mémorise le
+     * choix dans les {@link SharedPreferences} et reconstruit l'instance
+     * Retrofit (donc le {@link ApiService}).
      */
-    static String getBaseUrl() {
-        if (Build.FINGERPRINT.contains("generic")
-                || Build.FINGERPRINT.contains("emulator")
-                || Build.MODEL.contains("Emulator")
-                || Build.MODEL.contains("SDK")
-                || Build.MANUFACTURER.contains("Genymotion")
-                || Build.PRODUCT.contains("generic")
-                || Build.PRODUCT.contains("emulator")) {
-            Log.d(TAG, "Emulateur détecté → " + URL_EMULATEUR);
-            return URL_EMULATEUR;
-        }
-        Log.d(TAG, "Téléphone réel détecté → " + URL_TELEPHONE);
-        return URL_TELEPHONE;
+    public static synchronized void setModeLocal(Context contexte, boolean modeLocal) {
+        prefs(contexte).edit().putBoolean(CLE_MODE_LOCAL, modeLocal).apply();
+        baseUrl = modeLocal ? URL_LOCALE : URL_HEBERGEE;
+        reconstruire();
+        Log.d(TAG, "Mode serveur local=" + modeLocal + " → " + baseUrl);
+    }
+
+    /** Réapplique le mode mémorisé au démarrage (appelé par l'Application). */
+    public static synchronized void appliquerModeEnregistre(Context contexte) {
+        baseUrl = isModeLocal(contexte) ? URL_LOCALE : URL_HEBERGEE;
+        reconstruire();
+        Log.d(TAG, "Serveur au démarrage → " + baseUrl);
+    }
+
+    /** URL effective (exposée pour les messages d'erreur). */
+    public static String getBaseUrl() {
+        return baseUrl;
+    }
+
+    private static SharedPreferences prefs(Context contexte) {
+        return contexte.getApplicationContext()
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static void reconstruire() {
+        OkHttpClient client = new OkHttpClient.Builder()
+                .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .build();
+
+        retrofit = new Retrofit.Builder()
+                .baseUrl(baseUrl)
+                .client(client)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build();
+        apiService = retrofit.create(ApiService.class);
     }
 
     public static Retrofit getRetrofit() {
         if (retrofit == null) {
             synchronized (RetrofitClient.class) {
                 if (retrofit == null) {
-                    String baseUrl = getBaseUrl();
-                    OkHttpClient client = new OkHttpClient.Builder()
-                            .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                            .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                            .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                            .build();
-
-                    retrofit = new Retrofit.Builder()
-                            .baseUrl(baseUrl)
-                            .client(client)
-                            .addConverterFactory(GsonConverterFactory.create())
-                            .build();
-                    Log.d(TAG, "Retrofit initialisé → " + baseUrl);
+                    reconstruire();
                 }
             }
         }
@@ -91,7 +112,7 @@ public final class RetrofitClient {
         if (apiService == null) {
             synchronized (RetrofitClient.class) {
                 if (apiService == null) {
-                    apiService = getRetrofit().create(ApiService.class);
+                    getRetrofit();
                 }
             }
         }

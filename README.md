@@ -191,6 +191,7 @@ sur 149).
 | 5 | Android — écran Historique (persistance locale) | `feature/android-historique` |
 | 6 | Android — démo hors-ligne (modèle embarqué) | `feature/android-modele` |
 | 7 | Captures d'écran (`captures/`) | `feature/captures` |
+| Finale | API hébergée HTTPS (`spamguard.sikapal.org`), pastille serveur, bonus (individuel) | `feature/api-hebergee` |
 
 Chaque étape est développée sur sa branche `feature/*` et intégrée vers `develop` par
 Pull Request croisée.
@@ -230,8 +231,10 @@ classe à connaître Retrofit. Navigation par activités (`MainActivity` →
 | `GET /api/modele` | `getModele()` | `InfosModele` (8 champs, `@SerializedName("f1_spam")` avec le **chiffre 1**) |
 | `POST /api/analyser` | `analyser()` | `RequeteAnalyse` / `ReponseAnalyse` ; extraction du champ `message` en cas de 422 |
 
-`BASE_URL = "http://10.0.2.2:8000/"` ; cleartext autorisé uniquement pour `10.0.2.2`
-(`network_security_config.xml`) ; permission `INTERNET` ; `windowSoftInputMode="adjustResize"`.
+Depuis la Partie Finale, l'URL par défaut est le serveur hébergé
+`https://spamguard.sikapal.org/` (bascule hébergé/local via `SharedPreferences`,
+voir §10) ; `network_security_config.xml` a été supprimé (trafic HTTPS) ; la
+permission `INTERNET` est conservée ; `windowSoftInputMode="adjustResize"`.
 
 ### 8.4 Build & tests
 
@@ -268,3 +271,92 @@ Captures prises sur l'application Android connectée à l'API réelle :
 **Écran Modèle (métriques du modèle entraîné)**
 
 ![](captures/modele.png)
+
+---
+
+## 10. Partie Finale — Questions de compréhension (KEUMEKA SOKING Wilfried)
+
+> Partie réalisée **individuellement** par **KEUMEKA SOKING Wilfried**
+> (`Wilfried Soking <wilfriedsoking1@gmail.com>`), serveur de production :
+> `https://spamguard.sikapal.org/`.
+
+### Q1 — L'architecture MVVM est-elle dépendante de l'URL du serveur ?
+
+**Non.** L'URL n'apparaît qu'à un seul endroit de l'application :
+`RetrofitClient`, qui construit l'instance Retrofit et l'`ApiService`.
+Le `ViewModel` ne manipule que des `LiveData<Resultat<T>>` et délègue au
+`AnalyseRepository` ; celui-ci ne connaît que l'interface `ApiService` et
+ignore complètement l'adresse appelée. Changer de serveur (hébergé ↔ local)
+ne modifie donc ni les écrans, ni les ViewModels, ni les layouts : seule
+`RetrofitClient` reconstruit sa base URL (choix persisté dans les
+`SharedPreferences`), puis `AnalyseRepository.rafraichirApi()` reprend le
+nouveau client. C'est précisément l'intérêt du découpage MVVM : l'UI dépend
+d'un **contrat** (les routes et DTO), pas d'une adresse réseau.
+
+### Q2 — Comment fonctionne `10.0.2.2` dans l'émulateur, et qu'en est-il sur un téléphone réel ?
+
+Dans l'**émulateur Android (AVD)**, l'appareil est isolé derrière un routeur
+virtuel : `127.0.0.1` désigne l'émulateur lui-même, tandis que **`10.0.2.2` est
+un alias réservé vers la loopback du PC hôte** (`127.0.0.1` de la machine).
+Une API FastAPI lancée sur le PC (`uvicorn … --port 8000`) est donc joignable
+depuis l'AVD via `http://10.0.2.2:8000/`.
+
+Sur un **téléphone réel**, cet alias n'existe pas. Il faut soit utiliser
+l'**adresse IP locale du PC** sur le même Wi-Fi (ex. `http://192.168.1.20:8000/`,
+pare-feu ouvert), soit brancher l'appareil en USB et exécuter
+`adb reverse tcp:8000 tcp:8000` pour exposer le port du PC sur `127.0.0.1`
+du téléphone. En production, ces adresses de développement sont remplacées par
+le nom public HTTPS `https://spamguard.sikapal.org/`.
+
+### Q3 — Quelle est la différence entre `onFailure` et un `onResponse` 404/422 ?
+
+- **`onFailure`** est appelé quand l'**échange HTTP n'a pas abouti** : le nom
+  d'hôte est introuvable (`UnknownHostException`), la connexion est refusée ou
+  expirée (`ConnectException`, `SocketTimeoutException`), le TLS échoue, ou le
+  trafic en clair est bloqué (`UnknownServiceException`, CLEARTEXT). Il n'y a
+  **aucune réponse HTTP exploitable** : on affiche le nom de l'exception et son
+  message (`Log.e("SpamGuardNetwork", …)`).
+- **`onResponse`** est appelé dès qu'une **réponse HTTP a été reçue**, même en
+  erreur. Un **404** signifie que le serveur a répondu mais qu'aucune route ne
+  correspond au chemin demandé (ex. `api/sant` au lieu de `api/sante`) ; un
+  **422** signifie que la route existe mais que le contenu est refusé par la
+  validation Pydantic (texte vide ou > 1000 caractères). Dans les deux cas
+  `response.isSuccessful()` vaut `false` : on lit `response.code()` et le
+  `errorBody()` pour afficher le message du serveur.
+
+En résumé : `onFailure` = problème **réseau/transport** ; `onResponse` 4xx =
+le serveur **a parlé** mais a refusé la requête.
+
+### Q4 — Pourquoi `network_security_config.xml` devient-il inutile avec HTTPS ?
+
+Depuis **Android 9 (API 28)**, le trafic HTTP en clair est **interdit par
+défaut** ; seuls les domaines explicitement exemptés dans une configuration de
+sécurité réseau pouvaient l'autoriser. Le fichier `network_security_config.xml`
+ne servait donc qu'aux adresses de développement locales (`10.0.2.2`,
+`127.0.0.1`) appelées en `http://`.
+
+En production, l'API est servie en **HTTPS** : la connexion est chiffrée par
+TLS et le certificat est validé par les autorités de certification du système.
+Aucune exception « cleartext » n'est nécessaire — le fichier et l'attribut
+`android:networkSecurityConfig` ont donc été supprimés du manifest, la
+permission `INTERNET` restant indispensable. Corollaire volontairement assumé :
+si l'on rebascule en mode local `http://10.0.2.2:8000/`, la politique par
+défaut bloque la connexion et lève l'erreur CLEARTEXT de la Partie D.3.
+
+### Captures sur téléphone réel (sonde `chipServeur`)
+
+Deux captures complètent la Partie Finale, à placer dans
+`captures/api-hebergee/` :
+
+| Fichier attendu | État à montrer |
+| --- | --- |
+| `serveur_en_ligne.png` | chip **vert** « Serveur en ligne » (`GET /api/sante` → `statut = ok`) |
+| `serveur_hors_ligne.png` | chip **rouge** « Serveur hors ligne » en mode avion |
+
+Le script `tools/capture_api_hebergee.py` installe l'APK, vérifie que SpamGuard
+a le focus, capture l'état en ligne, active le mode avion, capture l'état hors
+ligne, puis rétablit le réseau. Il s'exécute depuis la racine du dépôt :
+
+```bash
+python tools/capture_api_hebergee.py
+```

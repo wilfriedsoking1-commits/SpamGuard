@@ -144,3 +144,107 @@ l'assistant de codage utilisé pendant le développement. **L'historique Git a
 messages de commits et le nom de l'auteure a été uniformisé en
 **Yassmine Habiba** (`elhabibi702@gmail.com`, GitHub `elhabibi30`). Aucun
 trailer de ce type n'est ajouté à partir de maintenant.
+
+---
+
+## Partie Finale — API Hébergée (Individuel — KEUMEKA SOKING Wilfried)
+
+> **Travail strictement individuel.** Cette partie finale (API hébergée en
+> production sur `https://spamguard.sikapal.org/`) est réalisée seule par
+> **KEUMEKA SOKING Wilfried** (`Wilfried Soking <wilfriedsoking1@gmail.com>`).
+> Le binôme n'intervient pas sur cette partie.
+
+### Partie A — Interrogation réelle du serveur (9 décembre 2026)
+
+Requêtes exécutées avec `curl` depuis le PC sur l'API de production
+`https://spamguard.sikapal.org`. Codes et corps **relevés tels quels** :
+
+| # | Requête | HTTP | Réponse JSON exacte |
+|---|---------|:----:|---------------------|
+| 1 | `GET /api/sante` | **200** | `{"statut":"ok"}` |
+| 2 | `GET /api/modele` | **200** | `{"algorithme":"Naive Bayes","exactitude":0.9874,"precision_spam":0.9927,"rappel_spam":0.9128,"f1_spam":0.951,"nb_entrainement":4459,"nb_test":1115,"date_entrainement":"2026-11-11 19:17"}` |
+| 3 | `POST /api/analyser` avec `{"texte":"Congratulations! You won a free iPhone. Click here to claim"}` | **200** | `{"spam":true,"label":"spam","probabilite_spam":0.9906}` |
+| 4 | `POST /api/analyser` avec `{"texte":""}` | **422** | `{"status":422,"message":"Le texte doit contenir entre 1 et 1000 caractères."}` |
+
+**Classes Java correspondantes :**
+
+- **`network/ApiService.java`** — interface Retrofit qui décrit les routes :
+  `getSante()` / `verifierSante()` (`GET api/sante`), `getModele()`
+  (`GET api/modele`) et `analyser()` (`POST api/analyser`).
+- **`model/ReponseAnalyse.java`** — DTO Gson de la réponse de `/api/analyser`
+  (`spam`, `label`, `probabilite_spam` mappé par `@SerializedName`).
+- En complément : `model/EtatServeur.java` et `model/SanteResponse.java` pour
+  `/api/sante`, `model/InfosModele.java` pour `/api/modele`,
+  `model/RequeteAnalyse.java` pour le corps envoyé.
+
+### Partie B — Migration HTTPS, bascule de serveur et icône
+
+**1. Ligne modifiée dans `RetrofitClient.java`.** L'URL de base pointe désormais
+vers le serveur hébergé (le « / » final est **obligatoire** pour Retrofit) :
+
+```java
+// Avant (API locale uniquement)
+private static final String URL_EMULATEUR = "http://10.0.2.2:8000/";
+// ...
+retrofit = new Retrofit.Builder().baseUrl(URL_EMULATEUR) /* ... */ .build();
+
+// Après (serveur hébergé par défaut, reconstruit au changement de mode)
+public static final String URL_HEBERGEE = "https://spamguard.sikapal.org/";
+public static final String URL_LOCALE   = "http://10.0.2.2:8000/";
+// ...
+retrofit = new Retrofit.Builder().baseUrl(baseUrl) /* ... */ .build();
+```
+
+**Bonus 2 — bascule hébergé / local sans recompiler.** Le choix est mémorisé
+dans les `SharedPreferences` (`spamguard_preferences`, clé
+`mode_serveur_local`) via `isModeLocal(Context)` / `setModeLocal(Context,
+boolean)` ; chaque bascule **reconstruit l'instance Retrofit** (donc
+`ApiService`) et `AnalyseRepository.rafraichirApi()` reprend le nouveau client.
+Le menu de la barre d'action (`action_serveur`, item `never`) bascule le mode,
+affiche une `Snackbar` de confirmation et relance immédiatement
+`viewModel.verifierServeur()`. Le mode choisi est réappliqué au démarrage dans
+`SpamGuardApplication.onCreate()`.
+
+**2. Suppression de `network_security_config.xml`.** L'attribut
+`android:networkSecurityConfig="@xml/network_security_config"` a été retiré de
+`<application>` dans `AndroidManifest.xml` et le fichier
+`res/xml/network_security_config.xml` a été supprimé (le trafic de production
+est chiffré en HTTPS). La permission `android.permission.INTERNET` est
+conservée.
+
+**Message d'erreur exact si le « / » final est oublié :**
+
+```
+java.lang.IllegalArgumentException: baseUrl must end in /: https://spamguard.sikapal.org
+```
+
+> Conséquence assumée : avec `targetSdk 34`, le trafic HTTP en clair est
+> interdit par défaut. Le mode local `http://10.0.2.2:8000/` déclenche donc
+> l'erreur CLEARTEXT décrite en Partie D.3 — c'est le comportement attendu du
+> sujet, qui exige la suppression de la configuration réseau.
+
+**3. Icône personnalisée (bouclier SpamGuard).** Le lanceur utilise un bouclier
+blanc avec une coche verte sur fond bleu marine (`#1E3A8A` / `#16A34A`) :
+`drawable/ic_launcher_foreground.xml` (vecteur, icône adaptative
+`mipmap-anydpi-v26/ic_launcher.xml` avec fond `@color/primary`) et des PNG
+`mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` (48 → 192 px) pour
+les appareils antérieurs à Android 8. `drawable/ic_shield.xml` réutilise le
+même visuel pour la pastille d'état.
+
+### Partie D — Cinq situations d'erreur provoquées
+
+| # | Situation provoquée | Méthode appelée | Exception / code | Explication |
+|---|---------------------|-----------------|------------------|-------------|
+| 1 | Mode avion activé | `onFailure` | `UnknownHostException` | Sans interface réseau, la résolution DNS de `spamguard.sikapal.org` échoue avant tout échange HTTP. |
+| 2 | Faute de frappe dans le domaine (ex. `spamgurad.sikapal.org`) | `onFailure` | `UnknownHostException` | Le nom d'hôte n'existe pas : le DNS ne peut pas le résoudre, la requête ne part jamais. |
+| 3 | `http://` au lieu de `https://` | `onFailure` | `UnknownServiceException: CLEARTEXT communication to spamguard.sikapal.org not permitted by network security policy` | Depuis Android 9 (API 28), le trafic en clair est interdit par défaut ; sans `network_security_config.xml`, OkHttp refuse la connexion. |
+| 4 | Chemin erroné `api/sant` (au lieu de `api/sante`) | `onResponse` | HTTP `404 Not Found` | Le serveur répond (l'échange HTTP a bien eu lieu) mais aucune route ne correspond : `response.isSuccessful()` est faux. |
+| 5 | Texte composé uniquement d'espaces, envoyé sans `trim` | `onResponse` | HTTP `422 Unprocessable Entity` | `strip_whitespace` + `min_length=1` ramènent le texte à une chaîne vide, rejetée par Pydantic avec le message du contrat ; c'est `messageDErreur()` qui extrait ce message. |
+
+**Lecture :** `onFailure` = l'échange HTTP **n'a pas abouti** (problème de
+transport : DNS, connexion, TLS, délai). `onResponse` = le serveur **a
+répondu** ; un code 4xx/5xx est un échec applicatif traité dans `onResponse`
+via `response.code()` et `errorBody()`. Les échecs transport affichent le nom
+de l'exception et son message, et sont journalisés :
+`Log.e("SpamGuardNetwork", detail, t)`. Le chronométrage (`SystemClock.elapsedRealtime()`)
+affiche « Réponse en N ms » sous la carte de résultat à chaque analyse.

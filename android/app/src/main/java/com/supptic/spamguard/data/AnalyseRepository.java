@@ -11,6 +11,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.supptic.spamguard.model.Analyse;
+import com.supptic.spamguard.model.EtatServeur;
 import com.supptic.spamguard.model.InfosModele;
 import com.supptic.spamguard.model.RequeteAnalyse;
 import com.supptic.spamguard.model.ReponseAnalyse;
@@ -45,7 +46,7 @@ public class AnalyseRepository {
 
     private static volatile AnalyseRepository instance = null;
 
-    private final ApiService api;
+    private volatile ApiService api;
     private final MutableLiveData<List<Analyse>> historique =
             new MutableLiveData<>(new ArrayList<Analyse>());
 
@@ -153,8 +154,7 @@ public class AnalyseRepository {
                 @Override
                 public void onFailure(Call<ReponseAnalyse> call, Throwable t) {
                     analyseEnCours.set(false);
-                    notifierErreur(rappel, "Impossible de joindre le serveur. "
-                            + "Vérifiez que l'API est démarrée sur " + RetrofitClient.BASE_URL);
+                    notifierErreur(rappel, messageEchecReseau(t));
                 }
             });
         } catch (RuntimeException e) {
@@ -183,10 +183,58 @@ public class AnalyseRepository {
 
             @Override
             public void onFailure(Call<InfosModele> call, Throwable t) {
-                notifierErreur(rappel, "Impossible de joindre le serveur. "
-                        + "Vérifiez que l'API est démarrée sur " + RetrofitClient.BASE_URL);
+                notifierErreur(rappel, messageEchecReseau(t));
             }
         });
+    }
+
+    /** Vérifie la santé de l'API ({@code GET /api/sante}) — pastille d'état (Partie C). */
+    public void verifierServeur(final Rappel<EtatServeur> rappel) {
+        if (rappel == null) {
+            return;
+        }
+        executer(api.verifierSante(), rappel);
+    }
+
+    /** Reconstruit le client après une bascule hébergé/local (Bonus 2). */
+    public synchronized void rafraichirApi() {
+        this.api = RetrofitClient.getApiService();
+    }
+
+    /** Enchaîne un appel asynchrone et notifie le rappel sur le thread principal. */
+    private <T> void executer(Call<T> appel, final Rappel<T> rappel) {
+        try {
+            appel.enqueue(new Callback<T>() {
+                @Override
+                public void onResponse(Call<T> call, Response<T> response) {
+                    if (response.isSuccessful() && response.body() != null) {
+                        executerSurPrincipal(() -> rappel.onSucces(response.body()));
+                    } else {
+                        notifierErreur(rappel, messageDErreur(response));
+                    }
+                }
+
+                @Override
+                public void onFailure(Call<T> call, Throwable t) {
+                    notifierErreur(rappel, messageEchecReseau(t));
+                }
+            });
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Échec du lancement de l'appel réseau", e);
+            notifierErreur(rappel, "Erreur lors du lancement de l'appel.");
+        }
+    }
+
+    /**
+     * Traduit un échec réseau en message lisible (Partie D) : nom de
+     * l'exception et message, journalisés dans Logcat.
+     */
+    private String messageEchecReseau(Throwable t) {
+        String detail = t.getClass().getSimpleName()
+                + " : " + (t.getMessage() == null ? "sans message" : t.getMessage());
+        Log.e("SpamGuardNetwork", detail, t);
+        return "Impossible de joindre le serveur (" + detail + ").\n"
+                + "Serveur ciblé : " + RetrofitClient.getBaseUrl();
     }
 
     /**
