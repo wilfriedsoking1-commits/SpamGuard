@@ -43,6 +43,20 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
+            <!-- Pastille d'état du serveur (Partie C) -->
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipServeur"
+                style="@style/Widget.Material3.Chip.Assist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:text="@string/chip_verification"
+                app:chipBackgroundColor="@color/on_primary_20"
+                app:chipIcon="@drawable/ic_shield"
+                app:ensureMinTouchTargetSize="true" />
+
             <!-- Zone de saisie avec compteur 0/1000 (conforme Partie 3 §4) -->
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/inputLayoutSms"
@@ -204,6 +218,17 @@
                         android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>
+
+            <!-- Chronométrage de l'appel /api/analyser (Bonus 1) -->
+            <TextView
+                android:id="@+id/tvTempsReponse"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
+                android:visibility="gone" />
 
             <!-- Carte d'erreur (dont l'erreur 422 renvoyée par l'API) -->
             <TextView

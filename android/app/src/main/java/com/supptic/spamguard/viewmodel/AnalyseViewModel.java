@@ -8,6 +8,7 @@ import com.supptic.spamguard.data.AnalyseRepository;
 import com.supptic.spamguard.data.Rappel;
 import com.supptic.spamguard.data.Resultat;
 import com.supptic.spamguard.model.Analyse;
+import com.supptic.spamguard.model.EtatServeur;
 import com.supptic.spamguard.model.InfosModele;
 import com.supptic.spamguard.model.ReponseAnalyse;
 
@@ -29,6 +30,7 @@ public class AnalyseViewModel extends ViewModel {
 
     private final MutableLiveData<Resultat<ReponseAnalyse>> resultat = new MutableLiveData<>();
     private final MutableLiveData<Resultat<InfosModele>> modele = new MutableLiveData<>();
+    private final MutableLiveData<Resultat<EtatServeur>> etatServeur = new MutableLiveData<>();
 
     /** Résultat de la dernière analyse (chargement, succès ou erreur). */
     public LiveData<Resultat<ReponseAnalyse>> getResultat() {
@@ -38,6 +40,11 @@ public class AnalyseViewModel extends ViewModel {
     /** Métadonnées du modèle, chargées à la demande. */
     public LiveData<Resultat<InfosModele>> getModele() {
         return modele;
+    }
+
+    /** État du serveur (pastille : vérification, en ligne, hors ligne). */
+    public LiveData<Resultat<EtatServeur>> getEtatServeur() {
+        return etatServeur;
     }
 
     /** Historique des analyses, partagé par tous les écrans. */
@@ -97,6 +104,23 @@ public class AnalyseViewModel extends ViewModel {
             @Override
             public void onErreur(String message) {
                 modele.setValue(Resultat.<InfosModele>erreur(message));
+            }
+        });
+    }
+
+    /** Interroge {@code GET /api/sante} et publie l'état du serveur (Partie C). */
+    public void verifierServeur() {
+        etatServeur.setValue(Resultat.<EtatServeur>chargement());
+
+        repository.verifierServeur(new Rappel<EtatServeur>() {
+            @Override
+            public void onSucces(EtatServeur etat) {
+                etatServeur.setValue(Resultat.succes(etat));
+            }
+
+            @Override
+            public void onErreur(String message) {
+                etatServeur.setValue(Resultat.<EtatServeur>erreur(message));
             }
         });
     }

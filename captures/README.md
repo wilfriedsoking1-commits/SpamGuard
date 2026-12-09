@@ -31,3 +31,8 @@ Les noms ci-dessous sont ceux référencés dans le `README.md` racine.
 > Les captures ne sont pas générées automatiquement : elles doivent refléter
 > l'application réellement exécutée. Les PNG sont versionnés (pas de `.gitkeep`
 > nécessaire une fois les 4 fichiers présents).
+
+> **Partie Finale (API hébergée)** : les 2 captures de la sonde `chipServeur`
+> (vert « en ligne » / rouge « hors ligne » en mode avion) vont dans le
+> sous-dossier `captures/api-hebergee/`. Voir la section « Captures sur
+> téléphone réel » du `README.md` et `tools/capture_api_hebergee.py`.

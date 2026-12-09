@@ -1,5 +1,6 @@
 package com.supptic.spamguard.network;
 
+import com.supptic.spamguard.model.EtatServeur;
 import com.supptic.spamguard.model.InfosModele;
 import com.supptic.spamguard.model.RequeteAnalyse;
 import com.supptic.spamguard.model.ReponseAnalyse;
@@ -26,6 +27,10 @@ public interface ApiService {
      */
     @GET("api/sante")
     Call<SanteResponse> getSante();
+
+    /** Sonde de santé dédiée à la pastille d'état (Partie C). */
+    @GET("api/sante")
+    Call<EtatServeur> verifierSante();
 
     /**
      * Analyse un SMS.
